@@ -1,9 +1,12 @@
 # KomMonitor Helm Chart
 
 Deploys the [KomMonitor](https://www.kommonitor.de) platform on Kubernetes:
-data management, Keycloak, importer, processing engine & scheduler, spatial
-data processor, web client, the Prefect processes API (server + worker),
-client configuration, an nginx request router and Redis (HA).
+data management, Keycloak, importer, spatial data processor, web client,
+client configuration, Prefect (server + processes worker), an nginx request
+router and Redis (HA).
+
+The legacy Processing Engine and Processing Scheduler are not included; they
+have been superseded by the Processes API and Prefect.
 
 The chart ships **no database**. You bring a PostGIS-enabled PostgreSQL and
 wire it through [`database`](#bring-your-own-database).
@@ -15,7 +18,7 @@ wire it through [`database`](#bring-your-own-database).
 | Kubernetes ≥ 1.25      | Tested against recent clusters; standard `apps/v1`, `batch/v1`, `networking.k8s.io/v1`. |
 | Helm ≥ 3.8             | Runs `helm dependency update` to pull the public `redis-ha` subchart.      |
 | PostGIS PostgreSQL     | See [Bring your own database](#bring-your-own-database).                   |
-| Storage                | Four PVCs default to `ReadWriteMany` (client-config, processing-engine, spatial-data-processor, Prefect results). Use an RWX-capable StorageClass, or set `persistence.accessMode: ReadWriteOnce`. |
+| Storage                | Three PVCs default to `ReadWriteMany` (client-config, spatial-data-processor, Prefect results). Use an RWX-capable StorageClass, or set `persistence.accessMode: ReadWriteOnce`. |
 | Ingress controller     | Any class (`ingress.className`). Optionally cert-manager for TLS.          |
 | Public images          | KomMonitor images are pulled from Docker Hub (`kommonitor/*`). Override any via `image.*`. |
 
@@ -84,20 +87,20 @@ you run that operator.
 | `database.host` / `database.port`           | `postgres-server` / `5432`   | Reachable host/port of your PostgreSQL.                  |
 | `database.<svc>.existingSecret`             | operator-style names         | Secret with the DB credentials for each service.         |
 | `image.<component>.repository` / `.tag`      | Docker Hub `kommonitor/*`    | Per-component image.                                     |
-| `persistence.storageClass`                  | `""` (cluster default)       | StorageClass for the four PVCs.                          |
-| `persistence.accessMode`                    | `ReadWriteMany`              | Access mode for the four PVCs.                           |
+| `persistence.storageClass`                  | `""` (cluster default)       | StorageClass for the three PVCs.                         |
+| `persistence.accessMode`                    | `ReadWriteMany`              | Access mode for the three PVCs.                          |
 | `ingress.enabled` / `.className` / `.tlsSecret` | `true` / `nginx` / `kommonitor-tls` | Ingress for the nginx router.                          |
 | `ingress.certManager.clusterIssuer`         | `""`                         | When set, adds the cert-manager `cluster-issuer` annotation. |
-| `geocoderUrl` / `orsUrl`                    | public HS-Bochum demo        | Third-party Geocoder / Open-Route-Service — replace for production. |
+| `geocoderUrl`                               | public HS-Bochum demo        | Third-party geocoder used by the importer — replace for production. |
 | `metrics.serviceMonitor.enabled`            | `true`                       | Keycloak `ServiceMonitor`; only rendered when the Prometheus-Operator CRD `monitoring.coreos.com/v1` exists. |
-| `encryptionPassword`                        | `password`                   | Shared secret for optional data encryption; change if `ENCRYPTION_ENABLED` is turned on. |
 
 ## Notes
 
-- **Bootstrap jobs.** `templates/keycloak/{bootstrap-admin,service-secrets}.job`
-  (PreSync) generate random admin/client/bot credentials into Secrets if absent;
-  `provision-bot-users` (PostSync) converges the bots and confidential-client
-  secrets into Keycloak. The `argocd.argoproj.io/*` annotations are inert
+- **Bootstrap jobs.** `templates/keycloak/{bootstrap-admin,service-secrets}-job.yaml`
+  (PreSync) generate random admin and client credentials into Secrets if
+  absent; `sync-client-secrets` (PostSync) converges the confidential-client
+  secrets into Keycloak, and `secrets-rollout` restarts the affected services
+  when a secret changed. The `argocd.argoproj.io/*` annotations are inert
   outside Argo CD — with plain `helm install` the jobs simply run as normal
   `batch/v1` Jobs. A Job's pod template is immutable, so a plain
   `helm upgrade` that changes a Job (e.g. a new `image.kubectl` or
@@ -110,7 +113,7 @@ you run that operator.
   are kept.
 - **Prefect server must not be scaled** (`replicas: 1`): multiple replicas would
   run Alembic migrations concurrently.
-- **Geocoder / ORS** default to the public demonstration instances; run your own
+- **Geocoder** defaults to the public demonstration instance; run your own
   for production workloads.
 
 ## Uninstall
@@ -119,5 +122,5 @@ you run that operator.
 helm uninstall kommonitor --namespace kommonitor
 ```
 
-The `redis-ha` subchart and the four PVCs are removed with the release; your
+The `redis-ha` subchart and the three PVCs are removed with the release; your
 external PostgreSQL is untouched.

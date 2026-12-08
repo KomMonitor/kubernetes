@@ -17,8 +17,8 @@ spec:
         checksum/config: {{ print (include (print $.Template.BasePath "/client-config/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) (include (print $.Template.BasePath "/client-config/cm-configStorage.yaml") .) | sha256sum }}
     spec:
       initContainers:
-      # Keycloak-Config der Web-UI aus dem Chart auf das PVC schreiben (siehe
-      # cm-configStorage.yaml); als node (1000), dem Besitzer der PVC-Dateien
+      # Write the web UI's Keycloak config from the chart to the PVC (see
+      # cm-configStorage.yaml); as node (1000), the owner of the PVC files
       - name: seed-keycloak-config
         image: "{{ .Values.image.clientConfig.repository }}:{{ .Values.image.clientConfig.tag }}"
         imagePullPolicy: IfNotPresent

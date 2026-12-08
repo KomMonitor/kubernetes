@@ -18,8 +18,8 @@ data:
   #####################
   #      Database     #
   #####################
-  # Host/Port/Name der mitgebrachten PostGIS-PostgreSQL (siehe values.yaml: database).
-  # Benutzername/Passwort kommen per secretKeyRef aus dem Deployment.
+  # Host/Port/Name of the PostGIS PostgreSQL you provide (see values.yaml: database).
+  # Username/password are injected via secretKeyRef in the Deployment.
   DATABASE_HOST: {{ .Values.database.host }}
   # database name
   DATABASE_NAME: {{ .Values.database.dataManagement.name }}
@@ -64,8 +64,8 @@ data:
   SPRINGDOC_SWAGGERUI_PATH: /api-docs
   SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ include "kommonitor.url" . }}/api/datamanagement/swagger-ui/oauth2-redirect.html
   SPRINGDOC_SWAGGERUI_OAUTH_CLIENTID: kommonitor-data-management
-  # Das Client-Secret wird im Deployment per secretKeyRef gesetzt
-  # (SPRINGDOC_SWAGGERUI_OAUTH_CLIENTSECRET) und hier nicht als Klartext gepflegt.
+  # The client secret is set in the Deployment via secretKeyRef
+  # (SPRINGDOC_SWAGGERUI_OAUTH_CLIENTSECRET); no plaintext value is kept here.
 
   # name of the Keycloak role that is used as "administrator" role within KomMonitor granting rights to inspect
   # all data and perform all actions. This name of this role is configurable, but must be set to the equal value

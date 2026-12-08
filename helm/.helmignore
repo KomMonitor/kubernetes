@@ -1,4 +1,4 @@
-# Muster, die beim Paketieren ignoriert werden.
+# Patterns ignored when packaging the chart.
 .DS_Store
 .git/
 .gitignore

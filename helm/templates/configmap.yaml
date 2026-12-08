@@ -13,7 +13,6 @@ data:
   KOMMONITOR_HOST_URL: {{ include "kommonitor.host" . }}
   KOMMONITOR_CONFIG_SERVER_API_URL: {{ include "kommonitor.url" . }}/api/client-config
   KOMMONITOR_DATA_MANAGEMENT_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement
-  KOMMONITOR_PROCESSING_ENGINE_API_URL: {{ include "kommonitor.url" . }}/api/processingengine
   KOMMONITOR_IMPORTER_API_URL: {{ include "kommonitor.url" . }}/api/importer
   KOMMONITOR_SPATIAL_DATA_PROCESSOR_API_URL: {{ include "kommonitor.url" . }}/api/processor
 

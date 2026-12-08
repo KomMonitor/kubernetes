@@ -6,15 +6,15 @@ data:
   KC_PROXY_HEADERS: xforwarded
   KC_HTTP_ENABLED: "true"
   KC_HOSTNAME: {{ include "kommonitor.url" . }}/keycloak/
-  # KC_DB=postgres sowie /metrics und /health/* (Management-Port 9000) sind
-  # im Image kommonitor/keycloak:*-postgres bereits fest einkompiliert.
-  # Host/Port/Name der mitgebrachten PostgreSQL (siehe values.yaml: database).
+  # KC_DB=postgres plus /metrics and /health/* (management port 9000) are
+  # already compiled into the kommonitor/keycloak:*-postgres image.
+  # Host/port/name of the brought-in PostgreSQL (see values.yaml: database).
   KC_DB_URL_HOST: {{ .Values.database.host }}
   KC_DB_URL_PORT: "{{ .Values.database.port }}"
   KC_DB_URL_DATABASE: {{ .Values.database.keycloak.name }}
   KC_DB_SCHEMA: public
-  # KomMonitor-Vorgabe: Legacy-Schema-Migrationen
-  # der JPA-Verbindungen aktualisieren statt migrieren
+  # KomMonitor requirement: update the legacy-schema migrations of the JPA
+  # connections instead of migrating them
   KC_SPI_CONNECTIONS_JPA_LEGACY_MIGRATION_STRATEGY: update
-  # Realms (kommagetrennt) mit KomMonitor-spezifischer Role-Policy-Auswertung
+  # Realms (comma-separated) with KomMonitor-specific role-policy evaluation
   KOMMONITOR_REALMS: {{ .Values.keycloakRealm }}

@@ -24,12 +24,13 @@ spec:
           type: RuntimeDefault
       containers:
       - name: keycloak
-        # KomMonitor-Image (github.com/KomMonitor/keycloak-extensions): Keycloak inkl.
-        # KomMonitor Role-Policy-SPI und Role-Mapper, optimiert gebaut fuer PostgreSQL
-        # (Entrypoint "kc.sh start --optimized", Health/Metrics bereits einkompiliert)
+        # KomMonitor image (github.com/KomMonitor/keycloak-extensions): Keycloak
+        # including the KomMonitor role-policy SPI and role mapper, built
+        # optimized for PostgreSQL (entrypoint "kc.sh start --optimized",
+        # health/metrics already compiled in)
         image: "{{ .Values.image.keycloak.repository }}:{{ .Values.image.keycloak.tag }}"
-        # Realm aus /opt/keycloak/data/import einmalig anlegen; existiert er
-        # bereits, ueberspringt Keycloak den Import (siehe realm-configmap.yaml)
+        # Create the realm from /opt/keycloak/data/import once; if it already
+        # exists, Keycloak skips the import (see realm-configmap.yaml)
         args: ["--import-realm"]
         securityContext:
           readOnlyRootFilesystem: true
@@ -37,9 +38,10 @@ spec:
           capabilities:
             drop: ["ALL"]
         env:
-        # Initialer (temporaerer) Master-Admin; das Secret erzeugt der
-        # PreSync-Hook bootstrap-admin-job.yaml mit Zufallspasswort. Keycloak
-        # wertet die Variablen nur aus, solange im Master-Realm kein Admin existiert.
+        # Initial (temporary) master admin; the secret is created by the
+        # PreSync hook bootstrap-admin-job.yaml with a random password.
+        # Keycloak only evaluates the variables while no admin exists in
+        # the master realm.
         - name: KC_BOOTSTRAP_ADMIN_USERNAME
           valueFrom:
             secretKeyRef:
@@ -50,9 +52,9 @@ spec:
             secretKeyRef:
               name: keycloak-bootstrap-admin
               key: password
-        # Client-Secrets fuer den initialen Realm-Import (${KC_CLIENT_SECRET_*}
-        # in realm-configmap.yaml) aus den Secrets der jeweiligen Dienste, damit
-        # Keycloak und Dienst dasselbe Secret kennen
+        # Client secrets for the initial realm import (${KC_CLIENT_SECRET_*}
+        # in realm-configmap.yaml) from the respective services' secrets, so
+        # Keycloak and the services know the same secret
         - name: KC_CLIENT_SECRET_ADMIN_CLI
           valueFrom:
             secretKeyRef:
@@ -73,17 +75,7 @@ spec:
             secretKeyRef:
               name: kommonitor-importer
               key: keycloak.secret
-        - name: KC_CLIENT_SECRET_PROCESSING_ENGINE
-          valueFrom:
-            secretKeyRef:
-              name: kommonitor-processing-engine
-              key: keycloak.secret
-        - name: KC_CLIENT_SECRET_PROCESSING_SCHEDULER
-          valueFrom:
-            secretKeyRef:
-              name: kommonitor-processing-scheduler
-              key: keycloak.secret
-        # Zugangsdaten der mitgebrachten Keycloak-Datenbank (values.yaml: database.keycloak)
+        # Credentials for the brought-in Keycloak database (values.yaml: database.keycloak)
         - name: KC_DB_USERNAME
           valueFrom:
             secretKeyRef:

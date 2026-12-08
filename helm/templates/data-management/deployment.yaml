@@ -32,7 +32,7 @@ spec:
         env:
         - name: JAVA_TOOL_OPTIONS
           value: "-XX:-UseBASE64Intrinsics"
-        # Zugangsdaten der mitgebrachten PostgreSQL (values.yaml: database.dataManagement)
+        # Credentials of the PostgreSQL instance you provide (values.yaml: database.dataManagement)
         - name: DATABASE_USER
           valueFrom:
             secretKeyRef:

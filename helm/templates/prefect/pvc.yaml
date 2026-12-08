@@ -1,10 +1,10 @@
 {{- /*
-  Ergebnisverzeichnis des Prefect-Workers (PROCESS_RESULTS_DIR=/app/results).
-  Langer Datentraeger, nicht nur ein Cache: Flow-Artefakte bleiben
-  JOB_STORAGE_DURATION=P30D liegen. ReadWriteMany wie die anderen Chart-PVCs,
-  damit Worker-Unterprozesse parallel schreiben koennen und eine spaetere
-  Processes-API-App dasselbe Verzeichnis haengt (docker-Verhalten).
-*/}}
+  Results directory of the Prefect worker (PROCESS_RESULTS_DIR=/app/results).
+  A long-lived data carrier, not just a cache: flow artifacts are kept for
+  JOB_STORAGE_DURATION=P30D. ReadWriteMany like the other chart PVCs, so
+  worker subprocesses can write in parallel and a future processes API app
+  can mount the same directory (docker behavior).
+ */}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

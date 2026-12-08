@@ -1,17 +1,17 @@
 {{- /*
-  Realm "kommonitor" fuer den initialen Import (kc.sh start --import-realm).
+  Realm "kommonitor" for the initial import (kc.sh start --import-realm).
 
-  Keycloak importiert die Datei nur, wenn der Realm noch NICHT existiert;
-  ein vorhandener Realm wird beim Start uebersprungen. Aenderungen per
-  Admin-Konsole (User-Federation, Identity Provider, SMTP, ...) bleiben damit
-  erhalten, die Datei ist reine Erstbefuellung und wird nicht abgeglichen.
+  Keycloak imports the file only if the realm does NOT exist yet; an existing
+  realm is skipped on start. Changes made via the admin console (user
+  federation, identity providers, SMTP, ...) are therefore preserved — the
+  file is pure initial seeding and is never reconciled.
 
-  Grundlage ist ein Realm-Export; die Client-URLs stehen in der Datei als
-  Platzhalter __KOMMONITOR_URL__ und werden hier durch .Values.externalUrl (ohne abschliessenden Schraegstrich)
-  ersetzt, sodass der Realm stets auf die oeffentliche Basis-URL zeigt.
-  Client-Secrets stehen als ${KC_CLIENT_SECRET_*}-Platzhalter in der Datei;
-  Keycloak ersetzt sie beim Import aus den Umgebungsvariablen des Pods
-  (siehe deployment.yaml).
+  The basis is a realm export; the client URLs are placeholders
+  __KOMMONITOR_URL__ in the file and are replaced here with .Values.externalUrl
+  (without a trailing slash), so the realm always points to the public base
+  URL. Client secrets are ${KC_CLIENT_SECRET_*}-style placeholders in the
+  file; Keycloak resolves them from the Pod's environment variables during
+  import (see deployment.yaml).
 - */}}
 apiVersion: v1
 kind: ConfigMap

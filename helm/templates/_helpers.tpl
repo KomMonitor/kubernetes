@@ -1,39 +1,38 @@
 {{/*
-Einheitliche Labels nach den Kubernetes-Empfehlungen (app.kubernetes.io/*).
+Consistent labels following the Kubernetes recommendations (app.kubernetes.io/*).
 
-Aufruf mit einem dict:
+Invoke with a dict:
   {{ include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "web-client") }}
 
-  name       Anwendung: kommonitor, keycloak oder prefect
-  component  Teil der Anwendung, z. B. web-client, server, worker
+  name       application: kommonitor, keycloak or prefect
+  component  part of the application, e.g. web-client, server, worker
 
-Selektoren (Deployment.spec.selector, Service.spec.selector, ServiceMonitor)
-verwenden ausschliesslich "kommonitor.selectorLabels". Diese drei Labels sind
-pro Workload eindeutig; Hook-Job-Pods bekommen eine eigene component und
-landen dadurch nie in den Endpoints eines Service.
+Selectors (Deployment.spec.selector, Service.spec.selector, ServiceMonitor)
+use "kommonitor.selectorLabels" only. These three labels are unique per
+workload; hook job pods get their own component and therefore never end up in
+the endpoints of a Service.
 
-spec.selector eines Deployments ist unveraenderlich: wer diese Labels aendert,
-muss die betroffenen Deployments neu anlegen (kubectl delete deployment ...,
-danach helm upgrade).
+A Deployment's spec.selector is immutable: changing these labels requires
+recreating the affected Deployments (kubectl delete deployment ..., then helm
+upgrade).
 */}}
 
 {{/*
-Oeffentliche Basis-URL ohne abschliessenden Schraegstrich, damit
-"https://x.org/" nicht zu "https://x.org//keycloak" bzw. zum ungueltigen
-Ingress-Host "x.org/" fuehrt.
+Public base URL without a trailing slash, so that "https://x.org/" does not
+become "https://x.org//keycloak" or an invalid Ingress host "x.org/".
 */}}
 {{- define "kommonitor.url" -}}
-{{ required "externalUrl muss gesetzt sein" .Values.externalUrl | trimSuffix "/" }}
+{{ required "externalUrl must be set" .Values.externalUrl | trimSuffix "/" }}
 {{- end }}
 
-{{/* Hostname aus externalUrl (ohne Schema und Schraegstrich). */}}
+{{/* Hostname from externalUrl (without scheme and slash). */}}
 {{- define "kommonitor.host" -}}
 {{ include "kommonitor.url" . | trimPrefix "http://" | trimPrefix "https://" }}
 {{- end }}
 {{- define "kommonitor.selectorLabels" -}}
-app.kubernetes.io/name: {{ required "kommonitor.selectorLabels: name fehlt" .name }}
+app.kubernetes.io/name: {{ required "kommonitor.selectorLabels: name is required" .name }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}
-app.kubernetes.io/component: {{ required "kommonitor.selectorLabels: component fehlt" .component }}
+app.kubernetes.io/component: {{ required "kommonitor.selectorLabels: component is required" .component }}
 {{- end }}
 
 {{- define "kommonitor.labels" -}}

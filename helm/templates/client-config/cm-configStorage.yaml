@@ -1,12 +1,12 @@
 {{- /*
-  Vom Chart verwaltete Dateien fuer das configStorage-PVC von client-config.
+  Chart-managed files for the client-config configStorage PVC.
 
-  Der Dienst liefert /code/configStorage/webClientKeycloakConfig.json unveraendert
-  an die Web-UI aus und schreibt sie nie aus der Umgebung neu. Ohne diese Datei
-  bliebe auf dem PVC stehen, was einmal dort lag (z. B. der alte externe IdP).
-  Der initContainer seed-keycloak-config in deployment.yaml kopiert sie bei
-  jedem Start auf das PVC; Aenderungen ueber die Admin-API des Dienstes werden
-  dabei ueberschrieben. Die uebrigen Dateien auf dem PVC bleiben unberuehrt.
+  The service serves /code/configStorage/webClientKeycloakConfig.json to the
+  web UI verbatim and never rewrites it from the environment. Without this file
+  whatever was once stored on the PVC would remain there (e.g. an old external
+  IdP). The seed-keycloak-config initContainer in deployment.yaml copies it to
+  the PVC on every start; changes made through the service's admin API are
+  overwritten this way. The other files on the PVC remain untouched.
 */}}
 kind: ConfigMap
 apiVersion: v1

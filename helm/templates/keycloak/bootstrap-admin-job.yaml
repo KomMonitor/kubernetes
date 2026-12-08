@@ -1,19 +1,20 @@
 {{- /*
-  Initiale Admin-Zugangsdaten fuer Keycloak.
+  Initial admin credentials for Keycloak.
 
-  Ein ArgoCD-PreSync-Hook legt das Secret keycloak-bootstrap-admin
-  (username/password, Passwort zufaellig) an, sofern es noch nicht existiert.
-  Ein vorhandenes Secret wird nie veraendert. Das Secret steht weder in Git
-  noch im Chart: ArgoCD verfolgt es nicht, prunt es also nicht und setzt es per
-  selfHeal nicht zurueck. Helm `lookup` waere die Alternative, liefert unter
-  ArgoCD (helm template ohne Cluster-Zugriff) aber immer ein leeres Ergebnis.
+  An Argo CD PreSync hook creates the secret keycloak-bootstrap-admin
+  (username/password, random password) if it does not exist yet.
+  An existing secret is never modified. The secret lives neither in Git nor
+  in the chart: Argo CD does not track it, so it does not prune it and does
+  not revert it via selfHeal. Helm `lookup` would be the alternative, but
+  under Argo CD (helm template without cluster access) it always returns an
+  empty result.
 
-  Das Passwort gilt fuer den temporaeren Admin im Master-Realm, den Keycloak
-  beim ersten Start anlegt. Auslesen:
+  The password applies to the temporary admin in the master realm, which
+  Keycloak creates on first start. Read it with:
     kubectl get secret keycloak-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d
 
-  ServiceAccount und RBAC sind selbst PreSync-Hooks (sync-wave -1), weil
-  regulaere Ressourcen erst nach den PreSync-Hooks angewendet werden.
+  The ServiceAccount and RBAC are themselves PreSync hooks (sync-wave -1),
+  because regular resources are only applied after the PreSync hooks.
 - */}}
 {{- $name := "keycloak-bootstrap-admin" }}
 apiVersion: v1
@@ -38,14 +39,14 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     argocd.argoproj.io/sync-wave: "-1"
 rules:
-  # Lesen nur dieses einen Secrets
+  # Read only this single secret
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: [{{ $name | quote }}]
     verbs: ["get"]
-  # create laesst sich nicht per resourceNames einschraenken (der Name steht beim
-  # POST nicht in der URL); begrenzt auf den Namespace, das Skript legt nur
-  # {{ $name }} an
+  # create cannot be restricted via resourceNames (the name is not in the URL
+  # for a POST); limited to the namespace, and the script only creates
+  # {{ $name }}
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["create"]
@@ -112,10 +113,10 @@ spec:
         args:
         - |
           set -euo pipefail
-          # Fehler (z. B. RBAC) brechen ab; nur "nicht vorhanden" fuehrt zum Anlegen
+          # errors (e.g. RBAC) abort; only "not found" leads to creation
           existing="$(kubectl get secret "$SECRET_NAME" --ignore-not-found -o name)"
           if [ -n "$existing" ]; then
-            echo "Secret $SECRET_NAME existiert bereits, keine Aenderung"
+            echo "Secret $SECRET_NAME already exists, unchanged"
             exit 0
           fi
           password="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32)"

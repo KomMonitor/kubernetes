@@ -1,6 +1,6 @@
 apiVersion: v2
 name: kommonitor
-description: Helm chart for the KomMonitor platform - data management, keycloak, importer, processing engine and scheduler, spatial data processor, web client, prefect (processes API) and redis.
+description: Helm chart for the KomMonitor platform - data management, Keycloak, importer, spatial data processor, client config, web client, Prefect (processes) and Redis.
 type: application
 version: 0.1.0
 appVersion: "5.2.8"
@@ -13,7 +13,7 @@ keywords:
   - geodata
   - urban-development
 dependencies:
-  # oeffentliches redis-ha-Subchart (kein Verkauf/Interner Mirror)
+  # public redis-ha subchart (no internal mirror)
   - name: redis-ha
     repository: https://dandydeveloper.github.io/charts
     version: 4.39.0

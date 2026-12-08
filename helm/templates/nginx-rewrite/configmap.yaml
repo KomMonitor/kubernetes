@@ -50,28 +50,21 @@ data:
           location /api/client-config/ {
             proxy_pass http://kommonitor-client-config:8088/;
           }
-          location /api/processingengine/ {
-            proxy_pass http://kommonitor-processing-engine:8086/;
-          }
           location /api/processor/ {
             proxy_pass http://kommonitor-spatial-data-processor:8090/;
           }
-          location /api/processingscheduler/ {
-            proxy_pass http://kommonitor-processing-scheduler:8086/;
-          }
           location /prefect/ {
-            # Prefix bleibt erhalten: Prefect bedient unter PREFECT_UI_SERVE_BASE=/prefect
-            # (Konvention aus KomMonitor/docker, prod/nginx/default.conf.template).
-            # Bewusst KEIN trailing slash am proxy_pass, sonst geht das /prefect-Praefix
-            # verloren. Backend noch nicht im Chart -> 502, bis prefect deployed wird.
+            # Prefix is preserved: Prefect serves under PREFECT_UI_SERVE_BASE=/prefect.
+            # Deliberately NO trailing slash on the proxy_pass, otherwise the
+            # /prefect prefix would be lost.
             proxy_pass http://prefect:4200;
           }
           location = /keycloak {
             return 301 https://$host/keycloak/;
           }
           location /keycloak/ {
-            # Admin-Konsole unter /keycloak/: trailing slash ergaenzen, sonst
-            # laedt die App ihre Assets nicht (vgl. KomMonitor/docker, prod/nginx)
+            # Admin console under /keycloak/: add trailing slash, otherwise
+            # the app does not load its assets
             rewrite ^/keycloak/([^.?]*[^/])/console$ /keycloak/$1/console/ redirect;
             proxy_pass http://keycloak:8080/;
             proxy_set_header Host $host;

@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-data-management
+data:
+  #####################
+  #      General      #
+  #####################
+  # Server port; default is 8085
+  SERVER_PORT: "8085"
+  SERVER_MAX_HTTP_HEADER_SIZE: "48000"
+  # adjust logging level [e.g. "INFO", "WARN", "ERROR"] - ERROR logs only errors 
+  LOGGING_LEVEL_DE_HSBO_KOMMONITOR: INFO
+  KOMMONITOR_DATA_MANAGEMENT_ALLOWED_CORS_ORIGINS: {{ .Values.externalUrl }}
+  KOMMONITOR_ACCESSCONTROL_PROFILE: group-based
+  KOMMONITOR_LOCALE: de
+
+  #####################
+  #      Database     #
+  #####################
+  # Host/Port/Name der mitgebrachten PostGIS-PostgreSQL (siehe values.yaml: database).
+  # Benutzername/Passwort kommen per secretKeyRef aus dem Deployment.
+  DATABASE_HOST: {{ .Values.database.host }}
+  # database name
+  DATABASE_NAME: {{ .Values.database.dataManagement.name }}
+  # database port
+  DATABASE_PORT: "{{ .Values.database.port }}"
+
+  #####################
+  # Spring Security   #
+  #####################
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: {{ .Values.externalUrl }}/keycloak/realms/{{ .Values.keycloakRealm }}
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/{{ .Values.keycloakRealm }}/protocol/openid-connect/certs
+# #####################
+# #     Geoserver     #
+# #####################
+# GEOSERVER_HOST: http://localhost:8090/geoserver # Geoserver host URL - only relevant with GeoServer connection
+# GEOSERVER_PORT: 80 # Geoserver port - only relevant with GeoServer connection
+# GEOSERVER_USER: admin # Geoserver username - only relevant with GeoServer connection
+# GEOSERVER_PASSWORD: <password> # Geoserver user password - only relevant with GeoServer connection
+# GEOSERVER_TARGET_WORKSPACE: kommonitor # Geoserver workspace name (will be created if not exists) - only relevant with GeoServer connection
+# GEOSERVER_DATASTORE_SPATIALUNITS: kommonitor_spatialunits # Geoserver datastore name for spatial units (will be created if not exists) - only relevant with GeoServer connection
+# GEOSERVER_DATASTORE_GEORESOURCES: kommonitor_georesources # Geoserver datastore name for georesources (will be created if not exists) - only relevant with GeoServer connection
+# GEOSERVER_DATASTORE_INDICATORS: kommonitor_indicators # Geoserver datastore name for indicators (will be created if not exists) - only relevant with GeoServer connection
+# GEOSERVER_DEFAULT_EPSG: EPSG:4326 # Geoserver default EPSG code (EPSG:4326 as KomMonitor uses this internally as well) - only relevant with GeoServer connection
+# ENABLE_OGC_PUBLISHMENT: false # enable/disable Geoserver-based publishment of spatial data as Web service - currently Geoserver-connection should be disabled
+
+# DB_SCHEMA_SPATIALUNITS: public # only relevant with GeoServer connection
+# DB_SCHEMA_GEORESOURCES: public # only relevant with GeoServer connection
+# DB_SCHEMA_INDICATORS: public # only relevant with GeoServer connection
+
+  #####################
+  #     Keycloak      #
+  #####################
+  # client/resource id of data management component in Keycloak realm
+  KEYCLOAK_RESOURCE: kommonitor-data-management
+  #####################
+  #    Swagger-UI     #
+  #####################
+  KOMMONITOR_SWAGGERUI_SERVER: {{ .Values.externalUrl }}/api/datamanagement
+
+  SPRINGDOC_SWAGGERUI_CONFIGURL: /v3/api-docs/swagger-config
+  SPRINGDOC_SWAGGERUI_URL: /v3/api-docs
+  SPRINGDOC_SWAGGERUI_PATH: /api-docs
+  SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ .Values.externalUrl }}/api/datamanagement/swagger-ui/oauth2-redirect.html
+  SPRINGDOC_SWAGGERUI_OAUTH_CLIENTID: kommonitor-data-management
+  # Das Client-Secret wird im Deployment per secretKeyRef gesetzt
+  # (SPRINGDOC_SWAGGERUI_OAUTH_CLIENTSECRET) und hier nicht als Klartext gepflegt.
+
+  # name of the Keycloak role that is used as "administrator" role within KomMonitor granting rights to inspect
+  # all data and perform all actions. This name of this role is configurable, but must be set to the equal value
+  # within management and importer component as well as within Keycloak 
+  KOMMONITOR_ROLES_ADMIN: kommonitor-creator
+  # if true, will run a recreation of all database indicator views on startup (default false)
+  KOMMONITOR_RECREATEALLVIEWSONSTARTUP: "false"

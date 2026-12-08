@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-processing-scheduler
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processing-scheduler") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "processing-scheduler") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processing-scheduler") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/processing-scheduler/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-processing-scheduler
+        image: "{{ .Values.image.processingScheduler.repository }}:{{ .Values.image.processingScheduler.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "96Mi"
+            cpu: "10m"
+          limits:
+            memory: "192Mi"
+            cpu: "100m"
+        ports:
+        - containerPort: 8086
+        env:
+        - name: KEYCLOAK_ADMIN_RIGHTS_USER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processing-scheduler
+              key: admin.username
+        - name: KEYCLOAK_ADMIN_RIGHTS_USER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processing-scheduler
+              key: admin.password
+        - name: KEYCLOAK_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processing-scheduler
+              key: keycloak.secret
+        envFrom:
+        - configMapRef:
+            name: kommonitor-processing-scheduler
+        - configMapRef:
+            name: kommonitor-keycloak

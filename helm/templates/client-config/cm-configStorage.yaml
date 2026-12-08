@@ -1,0 +1,24 @@
+{{- /*
+  Vom Chart verwaltete Dateien fuer das configStorage-PVC von client-config.
+
+  Der Dienst liefert /code/configStorage/webClientKeycloakConfig.json unveraendert
+  an die Web-UI aus und schreibt sie nie aus der Umgebung neu. Ohne diese Datei
+  bliebe auf dem PVC stehen, was einmal dort lag (z. B. der alte externe IdP).
+  Der initContainer seed-keycloak-config in deployment.yaml kopiert sie bei
+  jedem Start auf das PVC; Aenderungen ueber die Admin-API des Dienstes werden
+  dabei ueberschrieben. Die uebrigen Dateien auf dem PVC bleiben unberuehrt.
+*/}}
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: kommonitor-client-configstorage
+data:
+  webClientKeycloakConfig.json: |
+    {
+        "realm": {{ .Values.keycloakRealm | quote }},
+        "auth-server-url": {{ printf "%s/keycloak/" .Values.externalUrl | quote }},
+        "ssl-required": "external",
+        "resource": "kommonitor-web-client",
+        "public-client": true,
+        "confidential-port": 0
+    }

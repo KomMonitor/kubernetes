@@ -1,0 +1,141 @@
+{{- /*
+  Initiale Admin-Zugangsdaten fuer Keycloak.
+
+  Ein ArgoCD-PreSync-Hook legt das Secret keycloak-bootstrap-admin
+  (username/password, Passwort zufaellig) an, sofern es noch nicht existiert.
+  Ein vorhandenes Secret wird nie veraendert. Das Secret steht weder in Git
+  noch im Chart: ArgoCD verfolgt es nicht, prunt es also nicht und setzt es per
+  selfHeal nicht zurueck. Helm `lookup` waere die Alternative, liefert unter
+  ArgoCD (helm template ohne Cluster-Zugriff) aber immer ein leeres Ergebnis.
+
+  Das Passwort gilt fuer den temporaeren Admin im Master-Realm, den Keycloak
+  beim ersten Start anlegt. Auslesen:
+    kubectl get secret keycloak-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d
+
+  ServiceAccount und RBAC sind selbst PreSync-Hooks (sync-wave -1), weil
+  regulaere Ressourcen erst nach den PreSync-Hooks angewendet werden.
+- */}}
+{{- $name := "keycloak-bootstrap-admin" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "bootstrap-admin") | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "bootstrap-admin") | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
+rules:
+  # Lesen nur dieses einen Secrets
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $name | quote }}]
+    verbs: ["get"]
+  # create laesst sich nicht per resourceNames einschraenken (der Name steht beim
+  # POST nicht in der URL); begrenzt auf den Namespace, das Skript legt nur
+  # {{ $name }} an
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "bootstrap-admin") | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "-1"
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "bootstrap-admin") | nindent 4 }}
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "bootstrap-admin") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ $name }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: create-secret
+        image: "{{ .Values.image.kubectl.repository }}:{{ .Values.image.kubectl.tag }}"
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        env:
+        - name: SECRET_NAME
+          value: {{ $name | quote }}
+        - name: ADMIN_USERNAME
+          value: admin
+        - name: HOME
+          value: /tmp
+        command: ["/bin/bash", "-c"]
+        args:
+        - |
+          set -euo pipefail
+          # Fehler (z. B. RBAC) brechen ab; nur "nicht vorhanden" fuehrt zum Anlegen
+          existing="$(kubectl get secret "$SECRET_NAME" --ignore-not-found -o name)"
+          if [ -n "$existing" ]; then
+            echo "Secret $SECRET_NAME existiert bereits, keine Aenderung"
+            exit 0
+          fi
+          password="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32)"
+          [ "${#password}" -eq 32 ]
+          kubectl create secret generic "$SECRET_NAME" \
+            --from-literal=username="$ADMIN_USERNAME" \
+            --from-literal=password="$password" \
+            --dry-run=client -o yaml \
+            | kubectl label --local -f - app.kubernetes.io/name=keycloak app.kubernetes.io/part-of=kommonitor -o yaml \
+            | kubectl create -f -
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir: {}

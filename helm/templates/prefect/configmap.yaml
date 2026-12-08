@@ -1,0 +1,64 @@
+{{- /*
+  Nicht-Secret-Konfiguration der Processes-API — Spiegel der docker env_file
+  KomMonitor/docker config/processes-api.env fuer die Images
+  kommonitor/processes-api:1.1.3 (Worker und Processes-API-App).
+
+  Wertabbildungen gegenueber docker, weil docker lokal und der Chart im
+  Cluster läuft:
+    KC_URL                     docker ${KEYCLOAK_URL} -> die kanonische
+                               Keycloak-URL des Charts, bytegleich mit
+                               KEYCLOAK_URL im ConfigMap kommonitor-keycloak.
+                               In-Cluster-DNS (http://keycloak:8080) wäre
+                               falsch: der Token-Issuer muss mit dem
+                               uebereinstimmen, was data-management prueft.
+    PROCESSES_API_URL          docker https://localhost/kommonitor/api/processes
+                               -> die rootUrl desselben Clients in der Realm-
+                               Konfiguration, also die externe FQDN-Route.
+    KOMMONITOR_DATA_MANAGEMENT_URL  unveraendert — docker und Chart nennen
+                               bereits http://kommonitor-data-management:8085/management.
+
+  KC_CLIENT_SECRET fehlt bewusst: der Realm-Client kommonitor-processes-api
+  fuehrt kein Secret und der Realm-Import hat dafuer keinen Platzhalter, es
+  gibt also keine Quelle. Ein Secret hat in einem ConfigMap nichts zu suchen,
+  deshalb wird hier nichts vorgetaeuscht. Der Worker benoetigt den Wert nicht;
+  noetig wird er erst fuer die Processes-API-App selbst — Folge-MR:
+  Realm-Platzhalter, PreSync-Secret-Key und secretKeyRef im Deployment.
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-processes-api
+data:
+  #####################
+  #      Keycloak     #
+  #####################
+  # Authentifizierung gegen die kanonische Keycloak-URL des Charts (Issuer-Konsistenz)
+  KC_URL: {{ .Values.externalUrl }}/keycloak
+  KC_REALM_NAME: {{ .Values.keycloakRealm }}
+  KC_CLIENT_ID: kommonitor-processes-api
+  KC_TARGET_CLIENT_ID: kommonitor-data-management
+
+  #####################
+  #        URLs       #
+  #####################
+  # Data Management im eigenen Cluster-Netzwerk erreichen (docker == Chart)
+  KOMMONITOR_DATA_MANAGEMENT_URL: http://kommonitor-data-management:8085/management
+  # Externe Route der Processes-API (rootUrl des Realm-Clients)
+  PROCESSES_API_URL: {{ .Values.externalUrl }}/api/processes
+
+  #####################
+  #       Rollen      #
+  #####################
+  ALLOWED_ROLES: .client-resources-creator,.unit-resources-creator,kommonitor-creator
+
+  #####################
+  #   Ergebnisse /    #
+  #   Aufraeumen      #
+  #####################
+  # Schreibverzeichnis der Flow-Ergebnisse; gemountet aus dem PVC
+  # kommonitor-processes-results-storage
+  PROCESS_RESULTS_DIR: /app/results
+  # Aufraeumen deaktiviert; Ergebnisse bleiben JOB_STORAGE_DURATION liegen
+  JOB_CLEAN_ENABLED: "False"
+  JOB_STORAGE_DURATION: P30D
+  JOB_CLEAN_CRON: "0 0 * * *"

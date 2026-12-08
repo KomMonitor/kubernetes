@@ -1,0 +1,13 @@
+# Muster, die beim Paketieren ignoriert werden.
+.DS_Store
+.git/
+.gitignore
+.gitlab-ci.yml
+.idea/
+.vscode/
+*.swp
+*.bak
+*.tmp
+*.orig
+*.tmproj
+.project

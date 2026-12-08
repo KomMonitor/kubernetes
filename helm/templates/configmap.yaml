@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-keycloak
+data:
+  KEYCLOAK_ENABLED: "true"
+  KEYCLOAK_REALM: {{ .Values.keycloakRealm }}
+  KEYCLOAK_AUTH_SERVER_URL: {{ .Values.externalUrl }}/keycloak/
+
+  #####################
+  #        Host       #
+  #####################
+  KOMMONITOR_HOST_URL: {{ trimPrefix "https://" (trimPrefix "http://" .Values.externalUrl) }}
+  KOMMONITOR_CONFIG_SERVER_API_URL: {{ .Values.externalUrl }}/api/client-config
+  KOMMONITOR_DATA_MANAGEMENT_API_URL: {{ .Values.externalUrl }}/api/datamanagement
+  KOMMONITOR_PROCESSING_ENGINE_API_URL: {{ .Values.externalUrl }}/api/processingengine
+  KOMMONITOR_IMPORTER_API_URL: {{ .Values.externalUrl }}/api/importer
+  KOMMONITOR_SPATIAL_DATA_PROCESSOR_API_URL: {{ .Values.externalUrl }}/api/processor
+
+  KOMMONITOR_WEB_CLIENT_ORIGIN: {{ .Values.externalUrl }}
+
+  KOMMONITOR_DATA_MANAGEMENT_BASEPATH: /api/datamanagement
+  KOMMONITOR_IMPORTER_BASEPATH: /api/importer
+  KOMMONITOR_SPATIAL_DATA_PROCESSOR_BASEPATH: /api/processor
+
+  #####################
+  #      Keycloak     #
+  #####################
+  KEYCLOAK_URL: {{ .Values.externalUrl }}/keycloak

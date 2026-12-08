@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-processing-engine
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processing-engine") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "processing-engine") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processing-engine") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/processing-engine/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-processing-engine
+        image: "{{ .Values.image.processingEngine.repository }}:{{ .Values.image.processingEngine.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "96Mi"
+            cpu: "10m"
+          limits:
+            memory: "192Mi"
+            cpu: "1"
+        ports:
+        - containerPort: 8086
+        env:
+        - name: KEYCLOAK_ADMIN_RIGHTS_USER_NAME
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processing-engine
+              key: admin.username
+        - name: KEYCLOAK_ADMIN_RIGHTS_USER_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processing-engine
+              key: admin.password
+        - name: KEYCLOAK_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processing-engine
+              key: keycloak.secret
+        envFrom:
+        - configMapRef:
+            name: kommonitor-processing-engine
+        - configMapRef:
+            name: kommonitor-keycloak
+        volumeMounts:
+        - name: kommonitor-processing-engine-storage
+          mountPath: /code/tmp
+      volumes:
+      - name: kommonitor-processing-engine-storage
+        persistentVolumeClaim:
+          claimName: kommonitor-processing-engine-storage

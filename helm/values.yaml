@@ -1,0 +1,300 @@
+# ---------------------------------------------------------------------------
+# KomMonitor Helm Chart - Standardwerte
+# ---------------------------------------------------------------------------
+# Dieses Chart deployt die KomMonitor-Plattform auf einem Kubernetes-Cluster.
+# Es stellt KEINE Datenbank bereit: Du bringst eine PostGIS-faehige PostgreSQL
+# selbst mit und konfigurierst sie ueber den Block `database` (siehe unten).
+# ---------------------------------------------------------------------------
+
+# -- Oeffentliche Basis-URL der Installation: schema://host, ohne Pfad und
+# ohne schraegischen Strich am Ende. Alle externen URLs werden daraus
+# abgeleitet (Keycloak, API-Routen, CORS, Swagger, Realm-Issuer).
+externalUrl: https://kommonitor.example.com
+
+# -- Keycloak-Realm mit allen KomMonitor-Clients, Rollen und Issuer-URLs
+keycloakRealm: kommonitor
+
+# -- URL des externen Geocoders (Import-Komponente). Standard ist die oeffentlich
+# nutzbare Demonstrationsinstanz der HS Bochum; fuer den Produktivbetrieb durch
+# eine eigene Geocoder-Instanz ersetzen.
+geocoderUrl: https://geocoder.fbg-hsbo.de/geocoder
+
+# -- URL der externen Open-Route-Service-Instanz (Processing Engine). Analog zum
+# Geocoder fuer den Produktivbetrieb durch eine eigene Instanz ersetzen.
+orsUrl: https://ors5.fbg-hsbo.de
+
+# -- Gemeinsames Passwort fuer die optionale, verschluesselte Datenuebertragung
+# zwischen Data Management und den auswertenden Komponenten. Muss in allen
+# beteiligten Komponenten identisch sein. VOR Inbetriebnahme unbedingt aendern.
+encryptionPassword: "password"
+
+# ---------------------------------------------------------------------------
+# Container-Images
+# ---------------------------------------------------------------------------
+# Alle Images liegen standardmaessig oeffentlich (Docker Hub). ueber
+# repository/tag laesst sich jedes Image auf einen eigenen Mirror oder eine
+# andere Version umstellen.
+image:
+  dataManagement:
+    repository: kommonitor/data-management
+    tag: "5.2.8"
+  importer:
+    repository: kommonitor/importer
+    tag: "4.2.5"
+  clientConfig:
+    repository: kommonitor/client-config
+    tag: "2.2.1"
+  processingEngine:
+    repository: kommonitor/processing-engine
+    tag: "3.0.2"
+  processingScheduler:
+    repository: kommonitor/processing-scheduler
+    tag: "2.1.2"
+  spatialDataProcessor:
+    repository: kommonitor/spatial-data-processor
+    tag: "1.1.3"
+  webClient:
+    repository: kommonitor/web-client
+    tag: "4.4.9"
+  keycloak:
+    repository: kommonitor/keycloak
+    tag: "26.8.2-3-postgres"
+  processesApi:
+    repository: kommonitor/processes-api
+    tag: "1.1.3"
+  prefect:
+    repository: prefecthq/prefect
+    tag: "3.9.1-python3.13"
+  nginx:
+    repository: nginx
+    tag: "1.27-alpine"
+  # Image fuer die Einmal-Hooks, die kubectl benoetigen (Secrets/-rollout).
+  kubectl:
+    repository: docker.io/bitnamilegacy/kubectl
+    tag: "1.29.2-debian-12-r3"
+  # Image fuer den Provisionierungs-Hook (benoetigt bash, curl und jq).
+  debugTools:
+    repository: alpine
+    tag: "3.20"
+    # -- true: es werden bash/curl/jq per apk nachinstalliert (dafuer laeuft der
+    # Hook kurz als root mit beschreibbarem Dateisystem). false: das Image bringt
+    # bash/curl/jq bereits mit und der Hook laeuft haertet (non-root, read-only).
+    installPackages: true
+
+# ---------------------------------------------------------------------------
+# Datenbank (Bring your own)
+# ---------------------------------------------------------------------------
+# Das Chart installiert keine Datenbank. Stelle eine PostGIS-faehige PostgreSQL
+# bereit und trage hier den erreichbaren Host/Port sowie die Kubernetes-Secrets
+# ein, die die Zugangsdaten der jeweils benoetigten Benutzer enthalten.
+#
+# Jeder Dienst liest Benutzername/Passwort per secretKeyRef aus dem in seinem
+# Unterblock angegebenen Secret. Die Standardwerte folgen der Namensgebung des
+# Zalando-Postgres-Operators; passe name/keys an deine eigene Secret-Struktur an.
+database:
+  host: postgres-server
+  port: 5432
+  # Data Management (enthlaelt die PostGIS-Fachdaten)
+  dataManagement:
+    existingSecret: postgres.postgres-server.credentials.postgresql.acid.zalan.do
+    usernameKey: username
+    passwordKey: password
+    name: postgres
+  # Keycloak
+  keycloak:
+    existingSecret: keycloak-owner-user.postgres-server.credentials.postgresql.acid.zalan.do
+    usernameKey: username
+    passwordKey: password
+    name: keycloak
+  # Prefect (Processes-API)
+  prefect:
+    existingSecret: prefect-owner-user.postgres-server.credentials.postgresql.acid.zalan.do
+    usernameKey: username
+    passwordKey: password
+    name: prefect
+
+# ---------------------------------------------------------------------------
+# Persistente Volumes
+# ---------------------------------------------------------------------------
+# Betrifft client-config, processing-engine, spatial-data-processor und die
+# Prefect-Ergebnisse. Viele Storageklassen unterstuetzen kein ReadWriteMany;
+# accessMode ggf. anpassen bzw. einen RWX-faehigen Storageclass verwenden.
+persistence:
+  # -- "" verwendet die Standard-Storageklasse des Clusters
+  storageClass: ""
+  accessMode: ReadWriteMany
+  sizes:
+    clientConfig: 1Gi
+    processingEngine: 5Gi
+    spatialDataProcessor: 6Gi
+    processesResults: 5Gi
+
+# ---------------------------------------------------------------------------
+# Ingress
+# ---------------------------------------------------------------------------
+ingress:
+  enabled: true
+  # -- Name der IngressClass des Clusters (z. B. nginx, traefik, haproxy)
+  className: nginx
+  # -- Name des TLS-Secrets, das cert-manager befuellt bzw. das du mitbringst
+  tlsSecret: kommonitor-tls
+  certManager:
+    # -- true ergaenzt die cert-manager.io/cluster-issuer-Annotation
+    enabled: true
+    # -- Name des ClusterIssuer; leer lassen, um ein eigenes TLS-Secret zu nutzen
+    clusterIssuer: ""
+
+# ---------------------------------------------------------------------------
+# redis-ha (Subchart, oeffentliches Repository)
+# ---------------------------------------------------------------------------
+# Chart:
+# https://dandydeveloper.github.io/charts redis-ha
+# values:
+# https://github.com/DandyDeveloper/charts/blob/master/charts/redis-ha/values.yaml
+redis-ha:
+  image:
+    repository: public.ecr.aws/docker/library/redis
+    # tag: 7.2.7-alpine
+    # pullPolicy: IfNotPresent
+
+  # -- Number of redis master/slave
+  replicas: 1
+
+  ## read-only replicas
+  ## indexed slaves get never promoted to be master
+  ## index starts with 0 - which is master on init
+  ## i.e. "8,9" means 8th and 9th slave will be replica with replica-priority=0
+  ## see also: https://redis.io/topics/sentinel
+  # -- Comma separated list of slaves which never get promoted to be master.
+  # Count starts with 0. Allowed values 1-9. i.e. 3,4 - 3th and 4th redis slave never make it to be master, where master is index 0.
+  ro_replicas: ""
+
+  serviceAccount:
+    create: true
+
+  haproxy:
+    enabled: false
+
+  rbac:
+    create: true
+
+  # NOT RECOMMENDED: Additional container in which you can execute arbitrary commands to update sysctl parameters
+  # You can now use securityContext.sysctls to leverage this capability
+  # Ref: https://kubernetes.io/docs/tasks/administer-cluster/sysctl-cluster/
+  ##
+  sysctlImage:
+    enabled: false
+
+  redis:
+    port: 6379
+    # -- Redis convention for naming the cluster group: must match `^[\\w-\\.]+$` and can be templated
+    masterGroupName: "mymaster"       # must match ^[\\w-\\.]+$) and can be templated
+
+    disableCommands:
+      - FLUSHDB
+      - FLUSHALL
+
+    config:
+      min-replicas-to-write: 0
+      # -- Max memory to use for each redis instance. Default is unlimited.
+      maxmemory: "0"
+      # -- Max memory policy to use for each redis instance. Default is volatile-lru.
+      maxmemory-policy: "volatile-lru"
+      # -- Determines if scheduled RDB backups are created. Default is false.
+      save: "900 1"
+      # -- When enabled, directly sends the RDB over the wire to slaves, without using the disk as intermediate storage. Default is false.
+      repl-diskless-sync: "yes"
+      rdbcompression: "yes"
+      rdbchecksum: "yes"
+
+    # -- CPU/Memory for master/slave nodes resource requests/limits
+    resources:
+      requests:
+        cpu: 100m
+        memory: 16Mi
+      limits:
+        cpu: "1"
+        memory: 128Mi
+
+  sentinel:
+    quorum: 1
+    config:
+      down-after-milliseconds: 10000
+      ## Failover timeout value in milliseconds
+      failover-timeout: 180000
+      parallel-syncs: 5
+      maxclients: 10000
+
+    resources:
+      requests:
+        memory: 200Mi
+        cpu: 100m
+      limits:
+        memory: 200Mi
+
+  securityContext:
+    runAsUser: 1000
+    fsGroup: 1000
+    runAsNonRoot: true
+
+  containerSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    runAsNonRoot: true
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    seccompProfile:
+      type: RuntimeDefault
+    capabilities:
+      drop:
+      - ALL
+
+  # -- Whether the Redis server pods should be forced to run on separate nodes.
+  hardAntiAffinity: true
+
+  # -- Additional affinities to add to the Redis server pods.
+  additionalAffinities: {}
+
+  # -- Override all other affinity settings for the Redis server pods with a string.
+  affinity: |
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app: {{ template "redis-ha.name" . }}
+              release: {{ .Release.Name }}
+          topologyKey: kubernetes.io/hostname
+
+  topologySpreadConstraints:
+    enabled: false
+
+  exporter:
+    enabled: true
+    image: quay.io/oliver006/redis_exporter
+    resources: {}
+
+    serviceMonitor:
+      enabled: true
+
+  podDisruptionBudget:
+    minAvailable: 2
+
+  auth: false
+
+  persistentVolume:
+    enabled: true
+    # -- "" verwendet die Standard-Storageklasse des Clusters
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 2Gi
+
+  prometheusRule:
+    enabled: false
+
+  networkPolicy:
+    enabled: false
+
+  splitBrainDetection:
+    interval: 60
+    resources: {}

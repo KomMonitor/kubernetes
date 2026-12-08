@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-nginx
+data:
+  nginx.conf: |
+    user  nginx;
+    worker_processes  auto;
+
+    error_log  /var/log/nginx/error.log notice;
+    pid        /var/run/nginx.pid;
+
+
+    events {
+        worker_connections  1024;
+    }
+
+
+    http {
+        include       /etc/nginx/mime.types;
+        default_type  application/octet-stream;
+
+        log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                          '$status $body_bytes_sent "$http_referer" '
+                          '"$http_user_agent" "$http_x_forwarded_for"';
+
+        access_log  /var/log/nginx/access.log  main;
+
+        sendfile        on;
+        #tcp_nopush     on;
+
+        keepalive_timeout  65;
+
+        #gzip  on;
+
+        #include /etc/nginx/conf.d/*.conf;
+
+        server {
+          listen 80;
+
+          location /ui/ {
+            proxy_pass http://kommonitor-web-client:80/;
+          }
+          location /api/datamanagement/ {
+            proxy_pass http://kommonitor-data-management:8085/;
+          }
+          location /api/importer/ {
+            proxy_pass http://kommonitor-importer:8087/;
+          }
+          location /api/client-config/ {
+            proxy_pass http://kommonitor-client-config:8088/;
+          }
+          location /api/processingengine/ {
+            proxy_pass http://kommonitor-processing-engine:8086/;
+          }
+          location /api/processor/ {
+            proxy_pass http://kommonitor-spatial-data-processor:8090/;
+          }
+          location /api/processingscheduler/ {
+            proxy_pass http://kommonitor-processing-scheduler:8086/;
+          }
+          location /prefect/ {
+            # Prefix bleibt erhalten: Prefect bedient unter PREFECT_UI_SERVE_BASE=/prefect
+            # (Konvention aus KomMonitor/docker, prod/nginx/default.conf.template).
+            # Bewusst KEIN trailing slash am proxy_pass, sonst geht das /prefect-Praefix
+            # verloren. Backend noch nicht im Chart -> 502, bis prefect deployed wird.
+            proxy_pass http://prefect:4200;
+          }
+          location = /keycloak {
+            return 301 https://$host/keycloak/;
+          }
+          location /keycloak/ {
+            # Admin-Konsole unter /keycloak/: trailing slash ergaenzen, sonst
+            # laedt die App ihre Assets nicht (vgl. KomMonitor/docker, prod/nginx)
+            rewrite ^/keycloak/([^.?]*[^/])/console$ /keycloak/$1/console/ redirect;
+            proxy_pass http://keycloak:8080/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host $host;
+            proxy_buffer_size 128k;
+            proxy_buffers 4 256k;
+            proxy_busy_buffers_size 256k;
+          }
+          location / {
+            # rewrite ^/$ /ui/ redirect;
+            return 301 http://$host/ui/;
+          }
+        }
+
+    }

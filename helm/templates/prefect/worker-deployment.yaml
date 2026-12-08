@@ -1,0 +1,99 @@
+{{- /*
+  Prefect-Worker — Spiegel des Dienstes "prefect-worker" aus
+  KomMonitor/docker prod/processing/docker-compose.yml. Beide docker-Dienste
+  "prefect-worker" und "kommonitor-processes-api" nutzen dasselbe Image
+  kommonitor/processes-api:1.1.3; hier laeuft der Worker, der die Flow-Runs
+  aus dem Work Pool abarbeitet.
+
+  command/args: "/bin/sh -c" ersetzt den ENTRYPOINT des Images. Anders als der
+  prefecthq-Server ist der ENTRYPOINT dieses KomMonitor-Images zur QA-Zeit
+  nicht pruefbar (kein Image-Pull); "command" ersetzt ihn deterministisch,
+  egal was das Image mitbringt. Dafuer entfaellt ein moegliches tini —
+  vertretbar, weil der Prozess-Worker seine Flow-Unterprozesse selbst
+  erwartet; beobachtete Zombies waeren eine Ein-Zeilen-Aenderung.
+
+  update-ca-certificates bleibt docker-treu erhalten, sein Scheitern wird
+  aber toleriert: es ist kein CA-Zertifikat gemountet (der Chart besitzt
+  keinerlei CA-Asset), die Aktion tut also nichts, und ein nicht-root-User im
+  Image wuerde den Worker sonst in einen Crashloop schicken. Der Chart geht
+  bereits heute ohne eigenes CA-Zertifikat gegen das interne HTTPS vor — alle
+  sieben bestehenden Dienste ebenso.
+
+  PREFECT_API_URL zeigt auf den k8s-Service "prefect" (nicht auf den
+  docker-Namen "prefect-server"). Der Worker ueberlebt ein nicht erreichbares
+  API beim Start (Herzschlag-Wiederholung), deshalb keine Probes; er hat ausser-
+  dem keinen lauschenden Port.
+
+  Die Nicht-Secret-Umgebungsvariablen der Processes-API liegen im ConfigMap
+  kommonitor-processes-api (Spiegel der docker env_file
+  config/processes-api.env), die docker-Block-"environment:"-Werte stehen hier
+  im Deployment — dieselbe Schichtung wie in docker. Kein envFrom auf
+  kommonitor-keycloak: die Processes-API liest KC_*-Namen, nicht KEYCLOAK_*.
+
+  KC_CLIENT_SECRET fehlt bewusst (dokumentierte Luecke): der Realm-Client
+  kommonitor-processes-api fuehrt kein Secret, es gibt keinen Platzhalter im
+  Realm-Import und die Realm-JSON wird hier nicht geaendert. Der Worker
+  benoetigt es nicht ("prefect worker start" braucht nur PREFECT_API_URL);
+  noetig wird es erst fuer die Processes-API-App selbst — Folge-MR:
+  Realm-Platzhalter + PreSync-Secret-Key + secretKeyRef.
+
+  /app/results ist ein echter, poduebergreifender Datentraeger (Flow-Ergebnisse,
+  Aufbewahrung P30D) -> PersistentVolumeClaim, ReadWriteMany wie die anderen
+  Chart-PVCs. /root/.prefect braucht nur ein beschreibbares PREFECT_HOME ->
+  emptyDir.
+*/}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prefect-worker
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "prefect" "component" "worker") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "prefect" "component" "worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "prefect" "component" "worker") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/prefect/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: prefect-worker
+        image: "{{ .Values.image.processesApi.repository }}:{{ .Values.image.processesApi.tag }}"
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          update-ca-certificates || echo "update-ca-certificates fehlgeschlagen (ohne gemountetes CA-Zertifikat unkritisch)"
+          exec prefect worker start -p kommonitor-work-pool --type process
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "2Gi"
+            cpu: "1"
+        env:
+        - name: PREFECT_API_URL
+          value: "http://prefect:4200/prefect/api"
+        - name: REQUESTS_CA_BUNDLE
+          value: "/etc/ssl/certs/ca-certificates.crt"
+        - name: PYTHONPATH
+          value: "/app"
+        envFrom:
+        - configMapRef:
+            name: kommonitor-processes-api
+        volumeMounts:
+        - name: prefect-home
+          mountPath: /root/.prefect
+        - name: kommonitor-processes-results-storage
+          mountPath: /app/results
+      volumes:
+      - name: prefect-home
+        emptyDir: {}
+      - name: kommonitor-processes-results-storage
+        persistentVolumeClaim:
+          claimName: kommonitor-processes-results-storage

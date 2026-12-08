@@ -1,0 +1,22 @@
+{{- /*
+  Ergebnisverzeichnis des Prefect-Workers (PROCESS_RESULTS_DIR=/app/results).
+  Langer Datentraeger, nicht nur ein Cache: Flow-Artefakte bleiben
+  JOB_STORAGE_DURATION=P30D liegen. ReadWriteMany wie die anderen Chart-PVCs,
+  damit Worker-Unterprozesse parallel schreiben koennen und eine spaetere
+  Processes-API-App dasselbe Verzeichnis haengt (docker-Verhalten).
+*/}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kommonitor-processes-results-storage
+spec:
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.sizes.processesResults }}
+  volumeMode: Filesystem
+  accessModes:
+  - {{ .Values.persistence.accessMode }}
+status: {}

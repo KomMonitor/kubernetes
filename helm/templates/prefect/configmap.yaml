@@ -33,7 +33,7 @@ data:
   #      Keycloak     #
   #####################
   # Authentifizierung gegen die kanonische Keycloak-URL des Charts (Issuer-Konsistenz)
-  KC_URL: {{ .Values.externalUrl }}/keycloak
+  KC_URL: {{ include "kommonitor.url" . }}/keycloak
   KC_REALM_NAME: {{ .Values.keycloakRealm }}
   KC_CLIENT_ID: kommonitor-processes-api
   KC_TARGET_CLIENT_ID: kommonitor-data-management
@@ -44,7 +44,7 @@ data:
   # Data Management im eigenen Cluster-Netzwerk erreichen (docker == Chart)
   KOMMONITOR_DATA_MANAGEMENT_URL: http://kommonitor-data-management:8085/management
   # Externe Route der Processes-API (rootUrl des Realm-Clients)
-  PROCESSES_API_URL: {{ .Values.externalUrl }}/api/processes
+  PROCESSES_API_URL: {{ include "kommonitor.url" . }}/api/processes
 
   #####################
   #       Rollen      #

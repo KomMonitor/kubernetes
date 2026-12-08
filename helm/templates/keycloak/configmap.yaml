@@ -5,7 +5,7 @@ metadata:
 data:
   KC_PROXY_HEADERS: xforwarded
   KC_HTTP_ENABLED: "true"
-  KC_HOSTNAME: {{ .Values.externalUrl }}/keycloak/
+  KC_HOSTNAME: {{ include "kommonitor.url" . }}/keycloak/
   # KC_DB=postgres sowie /metrics und /health/* (Management-Port 9000) sind
   # im Image kommonitor/keycloak:*-postgres bereits fest einkompiliert.
   # Host/Port/Name der mitgebrachten PostgreSQL (siehe values.yaml: database).

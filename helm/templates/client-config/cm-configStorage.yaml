@@ -16,7 +16,7 @@ data:
   webClientKeycloakConfig.json: |
     {
         "realm": {{ .Values.keycloakRealm | quote }},
-        "auth-server-url": {{ printf "%s/keycloak/" .Values.externalUrl | quote }},
+        "auth-server-url": {{ printf "%s/keycloak/" (include "kommonitor.url" .) | quote }},
         "ssl-required": "external",
         "resource": "kommonitor-web-client",
         "public-client": true,

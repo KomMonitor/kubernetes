@@ -1,3 +1,9 @@
+{{- /*
+  ServiceMonitor nur rendern, wenn aktiviert UND die CRD des
+  Prometheus-Operators im Cluster vorhanden ist; sonst scheitert die
+  Installation mit 'no matches for kind "ServiceMonitor"'.
+*/}}
+{{- if and .Values.metrics.serviceMonitor.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -12,3 +18,4 @@ spec:
   - port: management
     path: /metrics
     interval: 30s
+{{- end }}

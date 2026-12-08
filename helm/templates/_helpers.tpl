@@ -13,8 +13,23 @@ pro Workload eindeutig; Hook-Job-Pods bekommen eine eigene component und
 landen dadurch nie in den Endpoints eines Service.
 
 spec.selector eines Deployments ist unveraenderlich: wer diese Labels aendert,
-muss die betroffenen Deployments neu anlegen (siehe MIGRATION.md).
+muss die betroffenen Deployments neu anlegen (kubectl delete deployment ...,
+danach helm upgrade).
 */}}
+
+{{/*
+Oeffentliche Basis-URL ohne abschliessenden Schraegstrich, damit
+"https://x.org/" nicht zu "https://x.org//keycloak" bzw. zum ungueltigen
+Ingress-Host "x.org/" fuehrt.
+*/}}
+{{- define "kommonitor.url" -}}
+{{ required "externalUrl muss gesetzt sein" .Values.externalUrl | trimSuffix "/" }}
+{{- end }}
+
+{{/* Hostname aus externalUrl (ohne Schema und Schraegstrich). */}}
+{{- define "kommonitor.host" -}}
+{{ include "kommonitor.url" . | trimPrefix "http://" | trimPrefix "https://" }}
+{{- end }}
 {{- define "kommonitor.selectorLabels" -}}
 app.kubernetes.io/name: {{ required "kommonitor.selectorLabels: name fehlt" .name }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}

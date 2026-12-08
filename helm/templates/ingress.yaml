@@ -5,7 +5,7 @@ metadata:
   {{- if and .Values.ingress.certManager.enabled .Values.ingress.certManager.clusterIssuer }}
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.ingress.certManager.clusterIssuer | quote }}
-    cert-manager.io/common-name: {{ trimPrefix "https://" (trimPrefix "http://" .Values.externalUrl) }}
+    cert-manager.io/common-name: {{ include "kommonitor.host" . }}
   {{- end }}
   name: kommonitor
 spec:
@@ -13,7 +13,7 @@ spec:
   ingressClassName: {{ . }}
   {{- end }}
   rules:
-  - host: {{ trimPrefix "https://" (trimPrefix "http://" .Values.externalUrl) }}
+  - host: {{ include "kommonitor.host" . }}
     http:
       paths:
       - path: /
@@ -25,6 +25,6 @@ spec:
               number: 80
   tls:
   - hosts:
-    - {{ trimPrefix "https://" (trimPrefix "http://" .Values.externalUrl) }}
+    - {{ include "kommonitor.host" . }}
     secretName: {{ .Values.ingress.tlsSecret }}
 {{- end }}

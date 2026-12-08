@@ -14,13 +14,13 @@ data:
   # connection entry point for internal communication with geocoder component
   # (you may usethe instance deployed at HSBO as it is configured here)
   KOMMONITOR_IMPORTER_GEOCODER_API_URL: {{ .Values.geocoderUrl }}
-  KOMMONITOR_IMPORTER_ALLOWED_CORS_ORIGINS: {{ .Values.externalUrl }}
+  KOMMONITOR_IMPORTER_ALLOWED_CORS_ORIGINS: {{ include "kommonitor.url" . }}
   JAVA_OPTS: -Dorg.geotools.referencing.forceXY=true # setting to control coordinate axis order of coordinate systems. should be set to 'true', to have X-coordinate as right value and Y-cooridnate as up value
 
   #####################
   # Spring Security   #
   #####################
-  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: {{ .Values.externalUrl }}/keycloak/realms/{{ .Values.keycloakRealm }}
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: {{ include "kommonitor.url" . }}/keycloak/realms/{{ .Values.keycloakRealm }}
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/{{ .Values.keycloakRealm }}/protocol/openid-connect/certs
 
   #####################
@@ -32,12 +32,12 @@ data:
   #####################
   #    Swagger-UI     #
   #####################
-  KOMMONITOR_SWAGGERUI_SERVER: {{ .Values.externalUrl }}/api/importer
+  KOMMONITOR_SWAGGERUI_SERVER: {{ include "kommonitor.url" . }}/api/importer
 
   SPRINGDOC_SWAGGERUI_CONFIGURL: /v3/api-docs/swagger-config
   SPRINGDOC_SWAGGERUI_URL: /v3/api-docs
   SPRINGDOC_SWAGGERUI_PATH: /api-docs
-  SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ .Values.externalUrl }}/api/importer/swagger-ui/oauth2-redirect.html
+  SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ include "kommonitor.url" . }}/api/importer/swagger-ui/oauth2-redirect.html
   SPRINGDOC_SWAGGERUI_OAUTH_CLIENTID: kommonitor-importer
 
   #####################

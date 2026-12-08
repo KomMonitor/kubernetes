@@ -11,7 +11,7 @@ data:
   SERVER_MAX_HTTP_HEADER_SIZE: "48000"
   # adjust logging level [e.g. "INFO", "WARN", "ERROR"] - ERROR logs only errors 
   LOGGING_LEVEL_DE_HSBO_KOMMONITOR: INFO
-  KOMMONITOR_DATA_MANAGEMENT_ALLOWED_CORS_ORIGINS: {{ .Values.externalUrl }}
+  KOMMONITOR_DATA_MANAGEMENT_ALLOWED_CORS_ORIGINS: {{ include "kommonitor.url" . }}
   KOMMONITOR_ACCESSCONTROL_PROFILE: group-based
   KOMMONITOR_LOCALE: de
 
@@ -29,7 +29,7 @@ data:
   #####################
   # Spring Security   #
   #####################
-  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: {{ .Values.externalUrl }}/keycloak/realms/{{ .Values.keycloakRealm }}
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: {{ include "kommonitor.url" . }}/keycloak/realms/{{ .Values.keycloakRealm }}
   SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/{{ .Values.keycloakRealm }}/protocol/openid-connect/certs
 # #####################
 # #     Geoserver     #
@@ -57,12 +57,12 @@ data:
   #####################
   #    Swagger-UI     #
   #####################
-  KOMMONITOR_SWAGGERUI_SERVER: {{ .Values.externalUrl }}/api/datamanagement
+  KOMMONITOR_SWAGGERUI_SERVER: {{ include "kommonitor.url" . }}/api/datamanagement
 
   SPRINGDOC_SWAGGERUI_CONFIGURL: /v3/api-docs/swagger-config
   SPRINGDOC_SWAGGERUI_URL: /v3/api-docs
   SPRINGDOC_SWAGGERUI_PATH: /api-docs
-  SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ .Values.externalUrl }}/api/datamanagement/swagger-ui/oauth2-redirect.html
+  SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ include "kommonitor.url" . }}/api/datamanagement/swagger-ui/oauth2-redirect.html
   SPRINGDOC_SWAGGERUI_OAUTH_CLIENTID: kommonitor-data-management
   # Das Client-Secret wird im Deployment per secretKeyRef gesetzt
   # (SPRINGDOC_SWAGGERUI_OAUTH_CLIENTSECRET) und hier nicht als Klartext gepflegt.

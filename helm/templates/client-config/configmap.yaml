@@ -16,8 +16,8 @@ data:
   #####################
   # Config Templates  #
   #####################
-  CONFIG_DATA_MANAGEMENT_API_URL: {{ .Values.externalUrl }}/api/datamanagement/
-  CONFIG_PROCESSING_ENGINE_API_URL: {{ .Values.externalUrl }}/api/datamanagement/processing/
-  CONFIG_IMPORTER_API_URL: {{ .Values.externalUrl }}/api/importer/importer/
-  CONFIG_SPATIAL_DATA_PROCESSOR_API_URL: {{ .Values.externalUrl }}/api/processor/
-  CONFIG_AUTH_SERVER_URL: {{ .Values.externalUrl }}/keycloak/
+  CONFIG_DATA_MANAGEMENT_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/
+  CONFIG_PROCESSING_ENGINE_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/processing/
+  CONFIG_IMPORTER_API_URL: {{ include "kommonitor.url" . }}/api/importer/importer/
+  CONFIG_SPATIAL_DATA_PROCESSOR_API_URL: {{ include "kommonitor.url" . }}/api/processor/
+  CONFIG_AUTH_SERVER_URL: {{ include "kommonitor.url" . }}/keycloak/

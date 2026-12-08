@@ -145,6 +145,15 @@ ingress:
     clusterIssuer: ""
 
 # ---------------------------------------------------------------------------
+# Metriken
+# ---------------------------------------------------------------------------
+metrics:
+  serviceMonitor:
+    # -- ServiceMonitor fuer Keycloak anlegen. Wird nur gerendert, wenn die CRD
+    # monitoring.coreos.com/v1 (Prometheus-Operator) im Cluster vorhanden ist.
+    enabled: true
+
+# ---------------------------------------------------------------------------
 # redis-ha (Subchart, oeffentliches Repository)
 # ---------------------------------------------------------------------------
 # Chart:
@@ -276,8 +285,10 @@ redis-ha:
     serviceMonitor:
       enabled: true
 
+  # -- maxUnavailable statt minAvailable: bei replicas: 1 wuerde minAvailable
+  # jedes Verdraengen (kubectl drain) des Redis-Pods dauerhaft blockieren.
   podDisruptionBudget:
-    minAvailable: 2
+    maxUnavailable: 1
 
   auth: false
 

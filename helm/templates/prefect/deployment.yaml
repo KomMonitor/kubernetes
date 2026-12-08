@@ -90,7 +90,7 @@ spec:
         - name: PREFECT_API_URL
           value: "http://localhost:4200/prefect/api"
         - name: PREFECT_UI_API_URL
-          value: "{{ .Values.externalUrl }}/prefect/api"
+          value: "{{ include "kommonitor.url" . }}/prefect/api"
         - name: PREFECT_SERVER_API_CSRF_PROTECTION_ENABLED
           value: "true"
         - name: PREFECT_SERVER_ANALYTICS_ENABLED

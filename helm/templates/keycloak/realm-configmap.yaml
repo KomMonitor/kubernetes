@@ -7,7 +7,7 @@
   erhalten, die Datei ist reine Erstbefuellung und wird nicht abgeglichen.
 
   Grundlage ist ein Realm-Export; die Client-URLs stehen in der Datei als
-  Platzhalter __KOMMONITOR_URL__ und werden hier durch .Values.externalUrl
+  Platzhalter __KOMMONITOR_URL__ und werden hier durch .Values.externalUrl (ohne abschliessenden Schraegstrich)
   ersetzt, sodass der Realm stets auf die oeffentliche Basis-URL zeigt.
   Client-Secrets stehen als ${KC_CLIENT_SECRET_*}-Platzhalter in der Datei;
   Keycloak ersetzt sie beim Import aus den Umgebungsvariablen des Pods
@@ -21,4 +21,4 @@ metadata:
     {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "server") | nindent 4 }}
 data:
   kommonitor-realm.json: |-
-{{ .Files.Get "files/keycloak-realm-kommonitor.json" | replace "__KOMMONITOR_URL__" .Values.externalUrl | indent 4 }}
+{{ .Files.Get "files/keycloak-realm-kommonitor.json" | replace "__KOMMONITOR_URL__" (include "kommonitor.url" .) | indent 4 }}

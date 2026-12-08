@@ -79,7 +79,7 @@ you run that operator.
 
 | Value                                       | Default                      | Purpose                                                  |
 | ------------------------------------------- | ---------------------------- | -------------------------------------------------------- |
-| `externalUrl`                               | `https://kommonitor.example.com` | Public base URL; drives Keycloak, API routes, CORS, Swagger and the imported realm. Must be `scheme://host`, no trailing slash. |
+| `externalUrl`                               | `https://kommonitor.example.com` | Public base URL; drives Keycloak, API routes, CORS, Swagger and the imported realm. Must be `scheme://host`; a trailing slash is stripped. |
 | `keycloakRealm`                             | `kommonitor`                 | Realm name (also used in the pre-baked realm import).    |
 | `database.host` / `database.port`           | `postgres-server` / `5432`   | Reachable host/port of your PostgreSQL.                  |
 | `database.<svc>.existingSecret`             | operator-style names         | Secret with the DB credentials for each service.         |
@@ -89,6 +89,7 @@ you run that operator.
 | `ingress.enabled` / `.className` / `.tlsSecret` | `true` / `nginx` / `kommonitor-tls` | Ingress for the nginx router.                          |
 | `ingress.certManager.clusterIssuer`         | `""`                         | When set, adds the cert-manager `cluster-issuer` annotation. |
 | `geocoderUrl` / `orsUrl`                    | public HS-Bochum demo        | Third-party Geocoder / Open-Route-Service — replace for production. |
+| `metrics.serviceMonitor.enabled`            | `true`                       | Keycloak `ServiceMonitor`; only rendered when the Prometheus-Operator CRD `monitoring.coreos.com/v1` exists. |
 | `encryptionPassword`                        | `password`                   | Shared secret for optional data encryption; change if `ENCRYPTION_ENABLED` is turned on. |
 
 ## Notes
@@ -98,7 +99,11 @@ you run that operator.
   `provision-bot-users` (PostSync) converges the bots and confidential-client
   secrets into Keycloak. The `argocd.argoproj.io/*` annotations are inert
   outside Argo CD — with plain `helm install` the jobs simply run as normal
-  `batch/v1` Jobs.
+  `batch/v1` Jobs. A Job's pod template is immutable, so a plain
+  `helm upgrade` that changes a Job (e.g. a new `image.kubectl` or
+  `image.debugTools` tag) fails with `field is immutable`; delete the Jobs
+  first (`kubectl -n <ns> delete job -l app.kubernetes.io/instance=<release>`)
+  and re-run the upgrade. Argo CD recreates hook Jobs on its own.
 - **Realm import is first-run only.** Keycloak imports
   `files/keycloak-realm-kommonitor.json` (client URLs templated from
   `externalUrl`) only when the realm does not yet exist. Later console changes

@@ -24,6 +24,7 @@ data:
   #####################
   CONFIG_DATA_MANAGEMENT_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/
   CONFIG_PROCESSING_ENGINE_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/processing/
+  CONFIG_PROCESSES_API_URL: {{ include "kommonitor.url" . }}/api/processes/
   CONFIG_IMPORTER_API_URL: {{ include "kommonitor.url" . }}/api/importer/importer/
   CONFIG_AUTH_SERVER_URL: {{ include "kommonitor.url" . }}/keycloak/
   APP_CONFIG_URL: {{ include "kommonitor.url" . }}/api/client-config/config/client-app-config

@@ -137,6 +137,41 @@ metrics:
     enabled: true
 
 # ---------------------------------------------------------------------------
+# Processes API
+# ---------------------------------------------------------------------------
+processesApi:
+  # -- Allowed CORS origins of the Processes API; empty = externalUrl
+  corsOrigins: ""
+
+# ---------------------------------------------------------------------------
+# oauth2-proxy (optional subchart): Keycloak login for the Prefect UI
+# ---------------------------------------------------------------------------
+# Without it, /prefect/ (UI and API) is reachable without authentication.
+# When enabled, nginx protects /prefect/ via auth_request; only users with the
+# realm role kommonitor-creator get access (as in KomMonitor/docker
+# prod/nginx/docker-compose.oauth2-proxy.yml). Everything URL-dependent is
+# preconfigured by this chart (ConfigMap prefect-oauth2-proxy-env); client ID,
+# client secret and cookie secret come from the secret kommonitor-prefect-ui,
+# which the keycloak-service-secrets hook creates.
+# Chart: https://oauth2-proxy.github.io/manifests oauth2-proxy
+oauth2-proxy:
+  enabled: false
+  # Fixed name: nginx, the rollout hook and the docs refer to it.
+  fullnameOverride: prefect-oauth2-proxy
+  config:
+    existingSecret: kommonitor-prefect-ui
+  envFrom:
+    - configMapRef:
+        name: prefect-oauth2-proxy-env
+  # A single replica; the subchart's default PDB (minAvailable 1) would block
+  # node drains.
+  podDisruptionBudget:
+    enabled: false
+  # Metrics port without a ServiceMonitor; enable as needed.
+  metrics:
+    enabled: false
+
+# ---------------------------------------------------------------------------
 # redis-ha (subchart, public repository)
 # ---------------------------------------------------------------------------
 # Chart:

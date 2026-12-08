@@ -53,7 +53,32 @@ data:
           location /api/processor/ {
             proxy_pass http://kommonitor-spatial-data-processor:8090/;
           }
+          location /api/processes/ {
+            proxy_pass http://kommonitor-processes-api:8099/;
+          }
+          {{- if (index .Values "oauth2-proxy").enabled }}
+          # Keycloak login for the Prefect UI (oauth2-proxy.enabled), as in
+          # KomMonitor/docker prod/nginx/templates/oauth2-proxy.conf.template
+          location = /prefect/oauth2/auth {
+            proxy_pass http://prefect-oauth2-proxy:80;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Content-Length "";
+            proxy_pass_request_body off;
+          }
+          location /prefect/oauth2/ {
+            proxy_pass http://prefect-oauth2-proxy:80;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Auth-Request-Redirect $request_uri;
+          }
+          {{- end }}
           location /prefect/ {
+            {{- if (index .Values "oauth2-proxy").enabled }}
+            auth_request /prefect/oauth2/auth;
+            # Relative rd: behind the Ingress $scheme would be http
+            error_page 401 = /prefect/oauth2/sign_in?rd=$request_uri;
+            {{- end }}
             # Prefix is preserved: Prefect serves under PREFECT_UI_SERVE_BASE=/prefect.
             # Deliberately NO trailing slash on the proxy_pass, otherwise the
             # /prefect prefix would be lost.

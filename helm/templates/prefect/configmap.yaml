@@ -1,7 +1,7 @@
 {{- /*
   Non-secret configuration of the processes API — mirror of the docker env_file
   KomMonitor/docker config/processes-api.env for the images
-  kommonitor/processes-api:1.1.3 (worker and processes API app).
+  kommonitor/processes-api (worker and processes API app).
 
   Value mappings relative to docker, because docker runs locally and the chart
   runs in the cluster:
@@ -17,12 +17,12 @@
     KOMMONITOR_DATA_MANAGEMENT_URL  unchanged — docker and chart already use
                                http://kommonitor-data-management:8085/management.
 
-  KC_CLIENT_SECRET is intentionally absent: the realm client
-  kommonitor-processes-api carries no secret and the realm import has no
-  placeholder for it, so there is no source. A secret does not belong in a
-  ConfigMap, so nothing is faked here. The worker does not need the value;
-  it becomes necessary for the processes API app itself — via a realm
-  placeholder, a pre-sync secret key and a secretKeyRef in the deployment.
+  KC_CLIENT_SECRET is a secret and therefore not part of this ConfigMap: the
+  processes API and worker deployments read it via secretKeyRef from the
+  service secret kommonitor-processes-api.
+
+  The second ConfigMap holds the pygeoapi configuration of the processes API
+  (files/processes-api-default-config.yml).
  */}}
 apiVersion: v1
 kind: ConfigMap
@@ -62,3 +62,16 @@ data:
   JOB_CLEAN_ENABLED: "False"
   JOB_STORAGE_DURATION: P30D
   JOB_CLEAN_CRON: "0 0 * * *"
+
+  #####################
+  #       CORS        #
+  #####################
+  KOMMONITOR_PROCESSES_API_ALLOWED_CORS_ORIGINS: {{ .Values.processesApi.corsOrigins | default (include "kommonitor.url" .) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-processes-api-config
+data:
+  default-config.yml: |-
+{{ .Files.Get "files/processes-api-default-config.yml" | indent 4 }}

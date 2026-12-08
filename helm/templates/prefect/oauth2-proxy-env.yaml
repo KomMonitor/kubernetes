@@ -1,0 +1,47 @@
+{{- /*
+  Preconfiguration of the optional oauth2-proxy subchart (oauth2-proxy.enabled),
+  mirroring KomMonitor/docker prod/nginx/docker-compose.oauth2-proxy.yml:
+  provider keycloak-oidc, client prefect-ui, prefix /prefect/oauth2, access
+  only for the realm role kommonitor-creator, cookie-only sessions.
+
+  Differences to docker:
+  - OIDC discovery is skipped. The browser is sent to the public login URL,
+    while the code exchange and the JWKS go to Keycloak inside the cluster
+    (http://keycloak:8080), the same approach as the JWKS URIs of the
+    KomMonitor services. The pod therefore never needs to reach the public
+    URL (no hairpin NAT, no custom CA). The issuer stays the public one,
+    since Keycloak (KC_HOSTNAME) issues tokens with it.
+  - nginx in this chart runs the auth_request flow; oauth2-proxy itself
+    proxies nothing, so no upstream is configured.
+  - Secure cookies whenever externalUrl uses https.
+  This ConfigMap is rendered by the parent chart because the subchart cannot
+  see externalUrl.
+*/}}
+{{- if (index .Values "oauth2-proxy").enabled }}
+{{- $url := include "kommonitor.url" . }}
+{{- $realm := .Values.keycloakRealm }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prefect-oauth2-proxy-env
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "prefect" "component" "oauth2-proxy") | nindent 4 }}
+data:
+  OAUTH2_PROXY_PROVIDER: keycloak-oidc
+  OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+  OAUTH2_PROXY_OIDC_ISSUER_URL: {{ $url }}/keycloak/realms/{{ $realm }}
+  OAUTH2_PROXY_SKIP_OIDC_DISCOVERY: "true"
+  OAUTH2_PROXY_LOGIN_URL: {{ $url }}/keycloak/realms/{{ $realm }}/protocol/openid-connect/auth
+  OAUTH2_PROXY_REDEEM_URL: http://keycloak:8080/realms/{{ $realm }}/protocol/openid-connect/token
+  OAUTH2_PROXY_OIDC_JWKS_URL: http://keycloak:8080/realms/{{ $realm }}/protocol/openid-connect/certs
+  OAUTH2_PROXY_REDIRECT_URL: {{ $url }}/prefect/oauth2/callback
+  OAUTH2_PROXY_PROXY_PREFIX: /prefect/oauth2
+  OAUTH2_PROXY_REVERSE_PROXY: "true"
+  OAUTH2_PROXY_ALLOWED_ROLES: kommonitor-creator
+  OAUTH2_PROXY_USER_ID_CLAIM: preferred_username
+  OAUTH2_PROXY_INSECURE_OIDC_ALLOW_UNVERIFIED_EMAIL: "true"
+  OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+  OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+  OAUTH2_PROXY_SESSION_COOKIE_MINIMAL: "true"
+  OAUTH2_PROXY_COOKIE_SECURE: {{ hasPrefix "https://" $url | quote }}
+{{- end }}

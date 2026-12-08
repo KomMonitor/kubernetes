@@ -75,6 +75,16 @@ spec:
             secretKeyRef:
               name: kommonitor-importer
               key: keycloak.secret
+        - name: KC_CLIENT_SECRET_PROCESSES_API
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processes-api
+              key: keycloak.secret
+        - name: KC_CLIENT_SECRET_PREFECT_UI
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-prefect-ui
+              key: client-secret
         # Credentials for the brought-in Keycloak database (values.yaml: database.keycloak)
         - name: KC_DB_USERNAME
           valueFrom:

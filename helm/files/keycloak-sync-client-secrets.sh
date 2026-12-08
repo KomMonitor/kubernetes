@@ -160,4 +160,6 @@ admin-cli=CS_ADMIN_CLI
 kommonitor-data-management=CS_DATA_MANAGEMENT
 kommonitor-client-config=CS_CLIENT_CONFIG
 kommonitor-importer=CS_IMPORTER
+kommonitor-processes-api=CS_PROCESSES_API
+prefect-ui=CS_PREFECT_UI
 EOF

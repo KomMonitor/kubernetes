@@ -1,0 +1,118 @@
+{{- /*
+  KomMonitor Processes API (OGC API - Processes, pygeoapi + gunicorn on port
+  8099) — mirror of the "kommonitor-processes-api" service in KomMonitor/docker
+  prod/processing/docker-compose.yml. It lists the processes, accepts jobs and
+  hands them to Prefect as flow runs on the work pool kommonitor-work-pool;
+  the prefect-worker deployment executes them. Results land on the shared PVC
+  kommonitor-processes-results-storage, from which the API serves them, so
+  both pods mount it (ReadWriteMany).
+
+  The image's default command (./run.sh) is kept. Docker additionally runs
+  update-ca-certificates for its self-signed certificate; this chart mounts
+  no CA certificate, so that step is omitted.
+
+  default-config.yml (pygeoapi configuration) comes from the ConfigMap
+  kommonitor-processes-api-config (files/processes-api-default-config.yml,
+  copied from KomMonitor/docker config/processes-api/default-config.yml);
+  pygeoapi resolves ${PROCESSES_API_URL} from the environment. It is mounted
+  via subPath, which does not pick up changes at runtime; the checksum
+  annotation restarts the pod instead.
+
+  KC_CLIENT_SECRET comes from the service secret kommonitor-processes-api
+  (created by the keycloak-service-secrets hook, also used for the realm
+  import). It is used for token introspection of incoming requests and for
+  the service account token towards data management.
+
+  Probes use TCP: the HTTP endpoints may require authentication.
+ */}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-processes-api
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processes-api") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "processes-api") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processes-api") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/prefect/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: processes-api
+        image: "{{ .Values.image.processesApi.repository }}:{{ .Values.image.processesApi.tag }}"
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8099
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "2Gi"
+            cpu: "1"
+        env:
+        - name: PREFECT_API_URL
+          value: "http://prefect:4200/prefect/api"
+        - name: PYTHONPATH
+          value: "/app"
+        - name: KC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processes-api
+              key: keycloak.secret
+        envFrom:
+        - configMapRef:
+            name: kommonitor-processes-api
+        startupProbe:
+          tcpSocket:
+            port: 8099
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          tcpSocket:
+            port: 8099
+          periodSeconds: 10
+        livenessProbe:
+          tcpSocket:
+            port: 8099
+          periodSeconds: 20
+          failureThreshold: 3
+        volumeMounts:
+        - name: config
+          mountPath: /app/processor/default-config.yml
+          subPath: default-config.yml
+          readOnly: true
+        - name: prefect-home
+          mountPath: /root/.prefect
+        - name: kommonitor-processes-results-storage
+          mountPath: /app/results
+      volumes:
+      - name: config
+        configMap:
+          name: kommonitor-processes-api-config
+      - name: prefect-home
+        emptyDir: {}
+      - name: kommonitor-processes-results-storage
+        persistentVolumeClaim:
+          claimName: kommonitor-processes-results-storage
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kommonitor-processes-api
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "processes-api") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "processes-api") | nindent 4 }}
+  ports:
+  - name: http
+    port: 8099
+    targetPort: 8099

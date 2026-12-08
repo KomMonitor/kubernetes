@@ -1,9 +1,9 @@
 {{- /*
   Results directory of the Prefect worker (PROCESS_RESULTS_DIR=/app/results).
   A long-lived data carrier, not just a cache: flow artifacts are kept for
-  JOB_STORAGE_DURATION=P30D. ReadWriteMany like the other chart PVCs, so
-  worker subprocesses can write in parallel and a future processes API app
-  can mount the same directory (docker behavior).
+  JOB_STORAGE_DURATION=P30D. ReadWriteMany like the other chart PVCs: the
+  worker writes the results and the processes API serves them, so both pods
+  mount the same directory (docker behavior).
  */}}
 apiVersion: v1
 kind: PersistentVolumeClaim

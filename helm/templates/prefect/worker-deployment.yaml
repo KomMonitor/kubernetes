@@ -29,13 +29,9 @@
   here in the deployment — the same layering as in docker. No envFrom on
   kommonitor-keycloak: the processes API reads KC_* names, not KEYCLOAK_*.
 
-  KC_CLIENT_SECRET is intentionally absent (documented gap): the realm
-  client kommonitor-processes-api carries no secret, the realm import has
-  no placeholder for it, and the realm JSON is not modified here. The
-  worker does not need it ("prefect worker start" only requires
-  PREFECT_API_URL); it becomes necessary for the processes API app itself
-  — via a realm placeholder, a pre-sync secret key and a secretKeyRef in
-  the deployment.
+  KC_CLIENT_SECRET comes from the service secret kommonitor-processes-api:
+  the flows run in this worker and request a service account token for data
+  management with it.
 
   /app/results is a real, pod-spanning data carrier (flow results,
   retention P30D) -> PersistentVolumeClaim, ReadWriteMany like the other
@@ -83,6 +79,11 @@ spec:
           value: "/etc/ssl/certs/ca-certificates.crt"
         - name: PYTHONPATH
           value: "/app"
+        - name: KC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processes-api
+              key: keycloak.secret
         envFrom:
         - configMapRef:
             name: kommonitor-processes-api

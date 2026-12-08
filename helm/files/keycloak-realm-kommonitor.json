@@ -1273,6 +1273,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_CLIENT_SECRET_PROCESSES_API}",
       "redirectUris": [
         "__KOMMONITOR_URL__/api/processes/*"
       ],
@@ -1434,6 +1435,7 @@
       "enabled": true,
       "alwaysDisplayInConsole": false,
       "clientAuthenticatorType": "client-secret",
+      "secret": "${KC_CLIENT_SECRET_PREFECT_UI}",
       "redirectUris": [
         "__KOMMONITOR_URL__/prefect/oauth2/callback"
       ],

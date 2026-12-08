@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-nginx
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "nginx") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "nginx") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "nginx") | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/nginx-rewrite/configmap.yaml") . | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-nginx
+        image: "{{ .Values.image.nginx.repository }}:{{ .Values.image.nginx.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: 8Mi
+            cpu: 10m
+          limits:
+            memory: 128Mi
+            cpu: 100m
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - name: kommonitor-nginx
+          mountPath: /etc/nginx/nginx.conf
+          subPath: nginx.conf
+      volumes:
+      - name: kommonitor-nginx
+        configMap:
+          name: kommonitor-nginx

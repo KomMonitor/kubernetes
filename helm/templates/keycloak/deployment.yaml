@@ -1,0 +1,146 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "server") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "keycloak" "component" "server") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "server") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/keycloak/configmap.yaml") .) | sha256sum }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: keycloak
+        # KomMonitor image (github.com/KomMonitor/keycloak-extensions): Keycloak
+        # including the KomMonitor role-policy SPI and role mapper, built
+        # optimized for PostgreSQL (entrypoint "kc.sh start --optimized",
+        # health/metrics already compiled in)
+        image: "{{ .Values.image.keycloak.repository }}:{{ .Values.image.keycloak.tag }}"
+        # Create the realm from /opt/keycloak/data/import once; if it already
+        # exists, Keycloak skips the import (see realm-configmap.yaml)
+        args: ["--import-realm"]
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+        env:
+        # Initial (temporary) master admin; the secret is created by the
+        # PreSync hook bootstrap-admin-job.yaml with a random password.
+        # Keycloak only evaluates the variables while no admin exists in
+        # the master realm.
+        - name: KC_BOOTSTRAP_ADMIN_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-bootstrap-admin
+              key: username
+        - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-bootstrap-admin
+              key: password
+        # Client secrets for the initial realm import (${KC_CLIENT_SECRET_*}
+        # in realm-configmap.yaml) from the respective services' secrets, so
+        # Keycloak and the services know the same secret
+        - name: KC_CLIENT_SECRET_ADMIN_CLI
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-data-management
+              key: keycloak.cli.secret
+        - name: KC_CLIENT_SECRET_CLIENT_CONFIG
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-client-config
+              key: keycloak.secret
+        - name: KC_CLIENT_SECRET_DATA_MANAGEMENT
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-data-management
+              key: keycloak.secret
+        - name: KC_CLIENT_SECRET_IMPORTER
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-importer
+              key: keycloak.secret
+        - name: KC_CLIENT_SECRET_PROCESSES_API
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-processes-api
+              key: keycloak.secret
+        - name: KC_CLIENT_SECRET_PREFECT_UI
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-prefect-ui
+              key: client-secret
+        # Credentials for the brought-in Keycloak database (values.yaml: database.keycloak)
+        - name: KC_DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.database.keycloak.existingSecret }}
+              key: {{ .Values.database.keycloak.usernameKey }}
+        - name: KC_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.database.keycloak.existingSecret }}
+              key: {{ .Values.database.keycloak.passwordKey }}
+        envFrom:
+        - configMapRef:
+            name: keycloak
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+        - name: data
+          mountPath: /opt/keycloak/data
+        - name: realm-import
+          mountPath: /opt/keycloak/data/import
+          readOnly: true
+        resources:
+          requests:
+            memory: "768Mi"
+            cpu: "100m"
+          limits:
+            memory: "2Gi"
+            cpu: "2"
+        ports:
+        - name: http
+          containerPort: 8080
+        - name: management
+          containerPort: 9000
+        startupProbe:
+          httpGet:
+            path: /health/started
+            port: management
+          periodSeconds: 5
+          failureThreshold: 60
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: management
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: management
+          periodSeconds: 10
+          failureThreshold: 6
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: data
+        emptyDir: {}
+      - name: realm-import
+        configMap:
+          name: keycloak-realm-import

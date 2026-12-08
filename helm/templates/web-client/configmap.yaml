@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-web-client
+data:
+  config-storage-server.json: |
+    {
+      "targetUrlToConfigStorageServer_appConfig" : "{{ include "kommonitor.url" . }}/api/client-config/config/client-app-config", 
+      "targetUrlToConfigStorageServer_keycloakConfig" : "{{ include "kommonitor.url" . }}/api/client-config/config/client-keycloak-config",
+      "targetUrlToConfigStorageServer_controlsConfig" : "{{ include "kommonitor.url" . }}/api/client-config/config/client-controls-config"
+    }
+  kommonitor-custom.css: |
+    :root {
+      --kommonitor-primary: #337ab7;
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-web-client-env
+data:
+ #####################
+  # Config Templates  #
+  #####################
+  CONFIG_DATA_MANAGEMENT_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/
+  CONFIG_PROCESSING_ENGINE_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/processing/
+  CONFIG_PROCESSES_API_URL: {{ include "kommonitor.url" . }}/api/processes/
+  CONFIG_IMPORTER_API_URL: {{ include "kommonitor.url" . }}/api/importer/importer/
+  CONFIG_AUTH_SERVER_URL: {{ include "kommonitor.url" . }}/keycloak/
+  APP_CONFIG_URL: {{ include "kommonitor.url" . }}/api/client-config/config/client-app-config
+  KEYCLOAK_CONFIG_URL: {{ include "kommonitor.url" . }}/api/client-config/config/client-keycloak-config
+  CONTROLS_CONFIG_URL: {{ include "kommonitor.url" . }}/api/client-config/config/client-controls-config
+  FILTER_CONFIG_URL: {{ include "kommonitor.url" . }}/api/client-config/config/client-filter-config

@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-nginx
+data:
+  nginx.conf: |
+    user  nginx;
+    worker_processes  auto;
+
+    error_log  /var/log/nginx/error.log notice;
+    pid        /var/run/nginx.pid;
+
+
+    events {
+        worker_connections  1024;
+    }
+
+
+    http {
+        include       /etc/nginx/mime.types;
+        default_type  application/octet-stream;
+
+        log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                          '$status $body_bytes_sent "$http_referer" '
+                          '"$http_user_agent" "$http_x_forwarded_for"';
+
+        access_log  /var/log/nginx/access.log  main;
+
+        sendfile        on;
+        #tcp_nopush     on;
+
+        keepalive_timeout  65;
+
+        #gzip  on;
+
+        #include /etc/nginx/conf.d/*.conf;
+
+        server {
+          listen 80;
+
+          location /ui/ {
+            proxy_pass http://kommonitor-web-client:80/;
+          }
+          location /api/datamanagement/ {
+            proxy_pass http://kommonitor-data-management:8085/;
+          }
+          location /api/importer/ {
+            proxy_pass http://kommonitor-importer:8087/;
+          }
+          location /api/client-config/ {
+            proxy_pass http://kommonitor-client-config:8088/;
+          }
+          location /api/processor/ {
+            proxy_pass http://kommonitor-spatial-data-processor:8090/;
+          }
+          location /api/processes/ {
+            proxy_pass http://kommonitor-processes-api:8099/;
+          }
+          {{- if (index .Values "oauth2-proxy").enabled }}
+          # Keycloak login for the Prefect UI (oauth2-proxy.enabled), as in
+          # KomMonitor/docker prod/nginx/templates/oauth2-proxy.conf.template
+          location = /prefect/oauth2/auth {
+            proxy_pass http://prefect-oauth2-proxy:80;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header Content-Length "";
+            proxy_pass_request_body off;
+          }
+          location /prefect/oauth2/ {
+            proxy_pass http://prefect-oauth2-proxy:80;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Auth-Request-Redirect $request_uri;
+          }
+          {{- end }}
+          location /prefect/ {
+            {{- if (index .Values "oauth2-proxy").enabled }}
+            auth_request /prefect/oauth2/auth;
+            # Relative rd: behind the Ingress $scheme would be http
+            error_page 401 = /prefect/oauth2/sign_in?rd=$request_uri;
+            {{- end }}
+            # Prefix is preserved: Prefect serves under PREFECT_UI_SERVE_BASE=/prefect.
+            # Deliberately NO trailing slash on the proxy_pass, otherwise the
+            # /prefect prefix would be lost.
+            proxy_pass http://prefect:4200;
+          }
+          location = /keycloak {
+            return 301 https://$host/keycloak/;
+          }
+          location /keycloak/ {
+            # Admin console under /keycloak/: add trailing slash, otherwise
+            # the app does not load its assets
+            rewrite ^/keycloak/([^.?]*[^/])/console$ /keycloak/$1/console/ redirect;
+            proxy_pass http://keycloak:8080/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host $host;
+            proxy_buffer_size 128k;
+            proxy_buffers 4 256k;
+            proxy_busy_buffers_size 256k;
+          }
+          location / {
+            # rewrite ^/$ /ui/ redirect;
+            return 301 http://$host/ui/;
+          }
+        }
+
+    }

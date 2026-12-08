@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-importer
+data:
+  #####################
+  #      General      #
+  #####################
+  SERVER_PORT: "8087" # server port
+  # setting to control coordinate axis order of coordinate systems. should be set to 'true',
+  # to have X-coordinate as right value and Y-cooridnate as up value
+  # connection entry point for internal communication with data management component
+  KOMMONITOR_IMPORTER_DATAMANAGEMENTAPIURL: http://kommonitor-data-management:8085/management
+  # connection entry point for internal communication with geocoder component
+  # (you may usethe instance deployed at HSBO as it is configured here)
+  KOMMONITOR_IMPORTER_GEOCODER_API_URL: {{ .Values.geocoderUrl }}
+  KOMMONITOR_IMPORTER_ALLOWED_CORS_ORIGINS: {{ include "kommonitor.url" . }}
+  JAVA_OPTS: -Dorg.geotools.referencing.forceXY=true # setting to control coordinate axis order of coordinate systems. should be set to 'true', to have X-coordinate as right value and Y-cooridnate as up value
+
+  #####################
+  # Spring Security   #
+  #####################
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI: {{ include "kommonitor.url" . }}/keycloak/realms/{{ .Values.keycloakRealm }}
+  SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI: http://keycloak:8080/realms/{{ .Values.keycloakRealm }}/protocol/openid-connect/certs
+
+  #####################
+  #     Keycloak      #
+  #####################
+  # client/resource id of data management component in Keycloak realm
+  KEYCLOAK_RESOURCE: kommonitor-importer
+
+  #####################
+  #    Swagger-UI     #
+  #####################
+  KOMMONITOR_SWAGGERUI_SERVER: {{ include "kommonitor.url" . }}/api/importer
+
+  SPRINGDOC_SWAGGERUI_CONFIGURL: /v3/api-docs/swagger-config
+  SPRINGDOC_SWAGGERUI_URL: /v3/api-docs
+  SPRINGDOC_SWAGGERUI_PATH: /api-docs
+  SPRINGDOC_SWAGGERUI_OAUTH2REDIRECTURL: {{ include "kommonitor.url" . }}/api/importer/swagger-ui/oauth2-redirect.html
+  SPRINGDOC_SWAGGERUI_OAUTH_CLIENTID: kommonitor-importer
+
+  #####################
+  #       Proxy       #
+  #####################
+  # Set if requesting the geocoder is only possible via HTTP proxy
+  #PROXY_HOST: host.to.proxy
+  #PROXY_PORT: 8080

@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-client-config
+data:
+  #####################
+  #      General      #
+  #####################
+  PORT: "8088"  # port
+
+  #####################
+  #      Keycloak     #
+  #####################
+  KEYCLOAK_RESOURCE: kommonitor-client-config          # keycloak client name
+  KOMMONITOR_ADMIN_ROLENAME: kommonitor-creator        # name of kommonitor admin role within keycloak - default is 'kommonitor-creator' 
+  #####################
+  # Config Templates  #
+  #####################
+  CONFIG_DATA_MANAGEMENT_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/
+  CONFIG_PROCESSING_ENGINE_API_URL: {{ include "kommonitor.url" . }}/api/datamanagement/processing/
+  CONFIG_PROCESSES_API_URL: {{ include "kommonitor.url" . }}/api/processes/
+  CONFIG_IMPORTER_API_URL: {{ include "kommonitor.url" . }}/api/importer/importer/
+  CONFIG_SPATIAL_DATA_PROCESSOR_API_URL: {{ include "kommonitor.url" . }}/api/processor/
+  CONFIG_AUTH_SERVER_URL: {{ include "kommonitor.url" . }}/keycloak/

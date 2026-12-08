@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-spatial-data-processor
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "spatial-data-processor") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "spatial-data-processor") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "spatial-data-processor") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/spatial-data-processor/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-spatial-data-processor
+        image: "{{ .Values.image.spatialDataProcessor.repository }}:{{ .Values.image.spatialDataProcessor.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "10m"
+          limits:
+            memory: "256Mi"
+            cpu: "1"
+        ports:
+        - containerPort: 8090
+        env:
+        - name: JAVA_TOOL_OPTIONS
+          value: "-XX:-UseBASE64Intrinsics"
+        envFrom:
+        - configMapRef:
+            name: kommonitor-spatial-data-processor
+        - configMapRef:
+            name: kommonitor-keycloak
+        volumeMounts:
+        - name: kommonitor-spatial-data-processor-storage
+          mountPath: /opt/kommonitor/data
+      volumes:
+      - name: kommonitor-spatial-data-processor-storage
+        persistentVolumeClaim:
+          claimName: kommonitor-spatial-data-processor-storage

@@ -1,0 +1,124 @@
+{{- /*
+  Prefect server — counterpart of the "prefect-server" service in the
+  KomMonitor/docker reference (prod/processing).
+
+  The reference runs "prefect server start" against its own postgres
+  container. The chart uses a bring-your-own PostgreSQL instead
+  (values.yaml: database.prefect); username/password come from the
+  Kubernetes secret configured there.
+
+  Kubernetes cannot assemble secret values into a connection string, but
+  Prefect requires exactly one (mandatory schema postgresql+asyncpg://).
+  The deployment therefore passes only username and password as separate
+  env variables and builds the URL at container start: python percent-
+  encodes both values (urllib.parse.quote). This is defense in depth, not
+  a workaround — as soon as a secret contains special characters, the
+  encoding is mandatory, because asyncpg would otherwise misinterpret
+  '@', '/' and '%' in the URL.
+
+  command/args: "/bin/sh -c" replaces the image's ENTRYPOINT (tini and
+  entrypoint.sh). Deliberately: the ENTRYPOINT cannot be inspected without
+  an image pull, while "command" replaces it deterministically. Both
+  Prefect processes are single-process servers; should the process worker
+  accumulate zombies later, the fix is one line:
+  command: ["/usr/bin/tini","-g","--","/bin/sh","-c"].
+
+  PREFECT_SERVER_API_HOST=0.0.0.0 is load-bearing: Prefect 3 would otherwise
+  bind to 127.0.0.1 and be unreachable through the service. PREFECT_API_URL
+  is the self-reference on the real port; PREFECT_UI_API_URL is the browser
+  address (FQDN, route /prefect/), because its value is injected into the
+  delivered UI. PREFECT_UI_SERVE_BASE and PREFECT_UI_API_URL are the docker
+  names; canonically they would be PREFECT_SERVER_UI_SERVE_BASE and
+  PREFECT_SERVER_UI_API_URL — both aliases are accepted in 3.9.1.
+
+  /root/.prefect does not need to be persistent on external Postgres
+  (profiles.toml and memo_store.toml are recreated); it only needs a
+  writable PREFECT_HOME -> emptyDir.
+
+  replicas: 1 is mandatory: two server pods would run migrations
+  concurrently; scaling out first requires moving migrations out of band
+  ("prefect server database upgrade -y" plus MIGRATE_ON_START=false).
+
+  Startup and readiness probes target /prefect/api/health (the Prefect
+  health endpoint under the API base path), and there is no livenessProbe:
+  a kill in the middle of an Alembic migration can leave a half-applied
+  state and cause a restart loop. The readinessProbe keeps the pod out of
+  the prefect service's endpoints while the migrations run.
+ */}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prefect
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "prefect" "component" "server") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "prefect" "component" "server") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "prefect" "component" "server") | nindent 8 }}
+    spec:
+      containers:
+      - name: prefect
+        image: "{{ .Values.image.prefect.repository }}:{{ .Values.image.prefect.tag }}"
+        imagePullPolicy: IfNotPresent
+        command: ["/bin/sh", "-c"]
+        args:
+        - |
+          DB_URL=$(python -c 'import os,urllib.parse as p; print("postgresql+asyncpg://%s:%s@{{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.prefect.name }}" % (p.quote(os.environ["PREFECT_DB_USER"],safe=""), p.quote(os.environ["PREFECT_DB_PASSWORD"],safe="")))')
+          export PREFECT_SERVER_DATABASE_CONNECTION_URL="$DB_URL"
+          exec prefect server start
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "1"
+        ports:
+        - containerPort: 4200
+        env:
+        - name: PREFECT_SERVER_API_HOST
+          value: "0.0.0.0"
+        - name: PREFECT_UI_SERVE_BASE
+          value: "/prefect"
+        - name: PREFECT_SERVER_API_BASE_PATH
+          value: "/prefect/api"
+        - name: PREFECT_API_URL
+          value: "http://localhost:4200/prefect/api"
+        - name: PREFECT_UI_API_URL
+          value: "{{ include "kommonitor.url" . }}/prefect/api"
+        - name: PREFECT_SERVER_API_CSRF_PROTECTION_ENABLED
+          value: "true"
+        - name: PREFECT_SERVER_ANALYTICS_ENABLED
+          value: "false"
+        - name: PREFECT_DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.database.prefect.existingSecret }}
+              key: {{ .Values.database.prefect.usernameKey }}
+        - name: PREFECT_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.database.prefect.existingSecret }}
+              key: {{ .Values.database.prefect.passwordKey }}
+        startupProbe:
+          httpGet:
+            path: /prefect/api/health
+            port: 4200
+          periodSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /prefect/api/health
+            port: 4200
+          periodSeconds: 10
+        volumeMounts:
+        - name: prefect-home
+          mountPath: /root/.prefect
+      volumes:
+      - name: prefect-home
+        emptyDir: {}

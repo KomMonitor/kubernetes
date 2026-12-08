@@ -1,0 +1,21 @@
+{{- /*
+  Render the ServiceMonitor only if it is enabled AND the Prometheus
+  Operator CRD exists in the cluster; otherwise installation fails with
+  'no matches for kind "ServiceMonitor"'.
+*/}}
+{{- if and .Values.metrics.serviceMonitor.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: keycloak
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "keycloak" "component" "server") | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "keycloak" "component" "server") | nindent 6 }}
+  endpoints:
+  - port: management
+    path: /metrics
+    interval: 30s
+{{- end }}

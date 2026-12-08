@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-web-client
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "web-client") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "web-client") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "web-client") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/web-client/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-web-client
+        image: "{{ .Values.image.webClient.repository }}:{{ .Values.image.webClient.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "5Mi"
+            cpu: "10m"
+          limits:
+            memory: "16Mi"
+            cpu: "100m"
+        ports:
+        - containerPort: 80
+        envFrom:
+        - configMapRef:
+            name: kommonitor-web-client-env
+        - configMapRef:
+            name: kommonitor-keycloak
+        volumeMounts:
+        - name: kommonitor-client-storage
+          mountPath: /usr/share/nginx/html/config/config-storage-server.json
+          subPath: config-storage-server.json
+      volumes:
+      - name: kommonitor-client-storage
+        configMap:
+          name: kommonitor-web-client

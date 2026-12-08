@@ -1,0 +1,24 @@
+apiVersion: v2
+name: kommonitor
+description: Helm chart for the KomMonitor platform - data management, Keycloak, importer, spatial data processor, client config, web client, Processes API with Prefect, Redis and an optional oauth2-proxy for the Prefect UI.
+type: application
+version: 0.1.0
+appVersion: "5.2.8"
+home: https://www.kommonitor.de
+sources:
+  - https://github.com/KomMonitor/kubernetes
+  - https://github.com/KomMonitor
+keywords:
+  - kommonitor
+  - geodata
+  - urban-development
+dependencies:
+  # public redis-ha subchart (no internal mirror)
+  - name: redis-ha
+    repository: https://dandydeveloper.github.io/charts
+    version: 4.39.0
+  # optional: Keycloak login in front of the Prefect UI (oauth2-proxy.enabled)
+  - name: oauth2-proxy
+    repository: https://oauth2-proxy.github.io/manifests
+    version: 10.7.4
+    condition: oauth2-proxy.enabled

@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Service
+metadata:
+  # The service was created without a backend so the nginx config of the
+  # KomMonitor entrypoint stays loadable: nginx resolves literal hostnames in
+  # proxy_pass while parsing the config; without this service the nginx
+  # entrypoint crashloops with "host not found in upstream prefect" and the
+  # entire KomMonitor entrypoint would be down, not just /prefect/.
+  # The backend is now provided by the prefect deployment (deployment.yaml)
+  # with component: server (name: prefect), which this selector binds to. During
+  # the initial database migrations the server's readinessProbe keeps the
+  # endpoint list empty instead of directing traffic to a half-migrated server.
+  name: prefect
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "prefect" "component" "server") | nindent 4 }}
+spec:
+  selector:
+    {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "prefect" "component" "server") | nindent 4 }}
+  ports:
+  - name: "http"
+    port: 4200
+    targetPort: 4200

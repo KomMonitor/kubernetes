@@ -1,0 +1,77 @@
+{{- /*
+  Non-secret configuration of the processes API — mirror of the docker env_file
+  KomMonitor/docker config/processes-api.env for the images
+  kommonitor/processes-api (worker and processes API app).
+
+  Value mappings relative to docker, because docker runs locally and the chart
+  runs in the cluster:
+    KC_URL                     docker ${KEYCLOAK_URL} -> the chart's canonical
+                               Keycloak URL, byte-identical with
+                               KEYCLOAK_URL in the kommonitor-keycloak
+                               ConfigMap. In-cluster DNS (http://keycloak:8080)
+                               would be wrong: the token issuer must match
+                               what data-management validates.
+    PROCESSES_API_URL          docker https://localhost/kommonitor/api/processes
+                               -> the rootUrl of the same client in the realm
+                               configuration, i.e. the external FQDN route.
+    KOMMONITOR_DATA_MANAGEMENT_URL  unchanged — docker and chart already use
+                               http://kommonitor-data-management:8085/management.
+
+  KC_CLIENT_SECRET is a secret and therefore not part of this ConfigMap: the
+  processes API and worker deployments read it via secretKeyRef from the
+  service secret kommonitor-processes-api.
+
+  The second ConfigMap holds the pygeoapi configuration of the processes API
+  (files/processes-api-default-config.yml).
+ */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-processes-api
+data:
+  #####################
+  #      Keycloak     #
+  #####################
+  # Authenticate against the chart's canonical Keycloak URL (issuer consistency)
+  KC_URL: {{ include "kommonitor.url" . }}/keycloak
+  KC_REALM_NAME: {{ .Values.keycloakRealm }}
+  KC_CLIENT_ID: kommonitor-processes-api
+  KC_TARGET_CLIENT_ID: kommonitor-data-management
+
+  #####################
+  #        URLs       #
+  #####################
+  # Reach data management in the cluster network (docker == chart)
+  KOMMONITOR_DATA_MANAGEMENT_URL: http://kommonitor-data-management:8085/management
+  # External route of the processes API (rootUrl of the realm client)
+  PROCESSES_API_URL: {{ include "kommonitor.url" . }}/api/processes
+
+  #####################
+  #       Roles       #
+  #####################
+  ALLOWED_ROLES: .client-resources-creator,.unit-resources-creator,kommonitor-creator
+
+  #####################
+  #   Results /        #
+  #   cleanup          #
+  #####################
+  # Write directory for flow results; mounted from the PVC
+  # kommonitor-processes-results-storage
+  PROCESS_RESULTS_DIR: /app/results
+  # Cleanup disabled; results are kept for JOB_STORAGE_DURATION
+  JOB_CLEAN_ENABLED: "False"
+  JOB_STORAGE_DURATION: P30D
+  JOB_CLEAN_CRON: "0 0 * * *"
+
+  #####################
+  #       CORS        #
+  #####################
+  KOMMONITOR_PROCESSES_API_ALLOWED_CORS_ORIGINS: {{ .Values.processesApi.corsOrigins | default (include "kommonitor.url" .) | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kommonitor-processes-api-config
+data:
+  default-config.yml: |-
+{{ .Files.Get "files/processes-api-default-config.yml" | indent 4 }}

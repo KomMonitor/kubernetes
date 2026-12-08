@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-client-config
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "client-config") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "client-config") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "client-config") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/client-config/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) (include (print $.Template.BasePath "/client-config/cm-configStorage.yaml") .) | sha256sum }}
+    spec:
+      initContainers:
+      # Write the web UI's Keycloak config from the chart to the PVC (see
+      # cm-configStorage.yaml); as node (1000), the owner of the PVC files
+      - name: seed-keycloak-config
+        image: "{{ .Values.image.clientConfig.repository }}:{{ .Values.image.clientConfig.tag }}"
+        imagePullPolicy: IfNotPresent
+        command: ["cp", "/seed/webClientKeycloakConfig.json", "/code/configStorage/webClientKeycloakConfig.json"]
+        securityContext:
+          runAsUser: 1000
+          runAsGroup: 1000
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            memory: "16Mi"
+            cpu: "10m"
+          limits:
+            memory: "32Mi"
+            cpu: "100m"
+        volumeMounts:
+        - name: kommonitor-client-config-storage
+          mountPath: /code/configStorage
+        - name: kommonitor-client-configstorage-seed
+          mountPath: /seed
+          readOnly: true
+      containers:
+      - name: kommonitor-client-config
+        image: "{{ .Values.image.clientConfig.repository }}:{{ .Values.image.clientConfig.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "80Mi"
+            cpu: "10m"
+          limits:
+            memory: "160Mi"
+            cpu: "1"
+        ports:
+        - containerPort: 8088
+        env:
+        - name: KEYCLOAK_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-client-config
+              key: keycloak.secret
+        envFrom:
+        - configMapRef:
+            name: kommonitor-client-config
+        - configMapRef:
+            name: kommonitor-keycloak
+        volumeMounts:
+        - name: kommonitor-client-config-storage
+          mountPath: /code/configStorage
+      volumes:
+      - name: kommonitor-client-config-storage
+        persistentVolumeClaim:
+          claimName: kommonitor-client-config-storage
+      - name: kommonitor-client-configstorage-seed
+        configMap:
+          name: kommonitor-client-configstorage

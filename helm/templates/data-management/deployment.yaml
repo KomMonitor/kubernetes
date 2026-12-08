@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-data-management
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "data-management") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "data-management") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "data-management") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/data-management/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-data-management
+        image: "{{ .Values.image.dataManagement.repository }}:{{ .Values.image.dataManagement.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "320Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "1"
+        ports:
+        - containerPort: 8087
+        env:
+        - name: JAVA_TOOL_OPTIONS
+          value: "-XX:-UseBASE64Intrinsics"
+        # Credentials of the PostgreSQL instance you provide (values.yaml: database.dataManagement)
+        - name: DATABASE_USER
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.database.dataManagement.existingSecret }}
+              key: {{ .Values.database.dataManagement.usernameKey }}
+        - name: DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.database.dataManagement.existingSecret }}
+              key: {{ .Values.database.dataManagement.passwordKey }}
+        - name: KEYCLOAK_CREDENTIALS_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-data-management
+              key: keycloak.secret
+        - name: SPRINGDOC_SWAGGERUI_OAUTH_CLIENTSECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-data-management
+              key: keycloak.secret
+        - name: KEYCLOAK_CLI_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-data-management
+              key: keycloak.cli.secret
+        envFrom:
+        - configMapRef:
+            name: kommonitor-data-management
+        - configMapRef:
+            name: kommonitor-keycloak

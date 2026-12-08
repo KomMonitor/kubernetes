@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kommonitor-importer
+  labels:
+    {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "importer") | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "kommonitor.selectorLabels" (dict "root" $ "name" "kommonitor" "component" "importer") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "kommonitor.labels" (dict "root" $ "name" "kommonitor" "component" "importer") | nindent 8 }}
+      annotations:
+        checksum/config: {{ print (include (print $.Template.BasePath "/importer/configmap.yaml") .) (include (print $.Template.BasePath "/configmap.yaml") .) | sha256sum }}
+    spec:
+      containers:
+      - name: kommonitor-importer
+        image: "{{ .Values.image.importer.repository }}:{{ .Values.image.importer.tag }}"
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "192Mi"
+            cpu: "10m"
+          limits:
+            memory: "382Mi"
+            cpu: "1"
+        ports:
+        - containerPort: 8087
+        env:
+        - name: JAVA_TOOL_OPTIONS
+          value: "-XX:-UseBASE64Intrinsics"
+        - name: KEYCLOAK_CREDENTIALS_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-importer
+              key: keycloak.secret
+        - name: SPRINGDOC_SWAGGERUI_OAUTH_CLIENTSECRET
+          valueFrom:
+            secretKeyRef:
+              name: kommonitor-importer
+              key: keycloak.secret
+        envFrom:
+        - configMapRef:
+            name: kommonitor-importer
+        - configMapRef:
+            name: kommonitor-keycloak

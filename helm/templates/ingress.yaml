@@ -1,0 +1,30 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  {{- if and .Values.ingress.certManager.enabled .Values.ingress.certManager.clusterIssuer }}
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.certManager.clusterIssuer | quote }}
+    cert-manager.io/common-name: {{ include "kommonitor.host" . }}
+  {{- end }}
+  name: kommonitor
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+  - host: {{ include "kommonitor.host" . }}
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: kommonitor-nginx
+            port:
+              number: 80
+  tls:
+  - hosts:
+    - {{ include "kommonitor.host" . }}
+    secretName: {{ .Values.ingress.tlsSecret }}
+{{- end }}
